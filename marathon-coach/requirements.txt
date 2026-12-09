@@ -1,4 +1,7 @@
-garminconnect>=0.3.20
-streamlit>=1.40
-plotly>=5.24
-pandas>=2.2
+# Direct dependencies, with minimum versions set to the releases audited clean
+# (pip-audit, 2026-12-09). For a reproducible, tamper-checked install use:
+#   pip install --require-hashes -r requirements.lock
+garminconnect>=0.3.22,<0.4   # Garmin Connect API; own login since Garmin's 2026 auth change (garth is deprecated)
+streamlit>=1.68,<2           # local dashboard
+plotly>=7.2,<8               # charts
+pandas>=3.1,<4               # tables

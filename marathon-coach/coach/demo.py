@@ -9,8 +9,9 @@ from . import config
 from .storage import Store
 
 
+# Uses the non-cryptographic `random` module on purpose: this is fake demo data.
 def seed(store: Store, days: int = 70, today: date | None = None) -> None:
-    rnd = random.Random(42)
+    rnd = random.Random(42)  # nosec B311
     today = today or date.today()
     store.set_profile(
         name="Demo runner", age=34, sex="male", height_in=68, weight_lb=152.0, goal_weight_lb=142.0,

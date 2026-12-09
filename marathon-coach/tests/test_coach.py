@@ -158,3 +158,21 @@ def test_sync_maps_garmin_payloads(store, monkeypatch):
     assert store.snapshot("race_predictions") == {"timeHalfMarathon": 7000}
     a = store.activities()[0]
     assert a["type_key"] == "running" and a["duration_s"] == 2880
+
+
+# ---------------------------------------------------------------- security
+def test_unknown_columns_are_rejected(store):
+    with pytest.raises(ValueError):
+        store.save_checkin("2026-12-09", **{"weight_lb) VALUES(1); DROP TABLE checkins;--": 1})
+    with pytest.raises(ValueError):
+        store.upsert_activities([{"activity_id": "1", "evil; DROP TABLE x": 1}])
+    # malicious *values* are stored as plain text, never executed
+    store.save_checkin("2026-12-09", notes="'); DROP TABLE checkins;--")
+    assert store.checkins()[0]["notes"] == "'); DROP TABLE checkins;--"
+
+
+def test_database_is_private(tmp_path):
+    import stat
+    s = Store(tmp_path / "private" / "c.db")
+    assert stat.S_IMODE(s.path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(s.path.parent.stat().st_mode) == 0o700

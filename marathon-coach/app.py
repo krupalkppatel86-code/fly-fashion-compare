@@ -59,9 +59,12 @@ with st.sidebar:
     with st.expander("Log in to Garmin (one time)"):
         st.caption("Your password is sent only to Garmin and never saved. "
                    f"Login tokens are stored in `{config.TOKEN_DIR}`.")
-        email = st.text_input("Email")
-        pw = st.text_input("Password", type="password")
-        if st.button("Log in"):
+        # clear_on_submit wipes the password from the page state right after submit.
+        with st.form("garmin_login", clear_on_submit=True):
+            email = st.text_input("Email", autocomplete="username")
+            pw = st.text_input("Password", type="password", autocomplete="current-password")
+            submitted = st.form_submit_button("Log in")
+        if submitted:
             try:
                 g, state = garmin_sync.start_login(email, pw)
                 if state:
@@ -70,7 +73,9 @@ with st.sidebar:
                 else:
                     st.success("Logged in. Press Sync now.")
             except Exception as e:
-                st.error(f"Login failed: {e}")
+                st.error(f"Login failed: {type(e).__name__}. Check email/password and try again.")
+            finally:
+                del pw
         if "mfa" in st.session_state:
             code = st.text_input("MFA code")
             if st.button("Verify code"):
@@ -79,7 +84,7 @@ with st.sidebar:
                     garmin_sync.finish_login(g, state, code.strip())
                     st.success("Logged in. Press Sync now.")
                 except Exception as e:
-                    st.error(f"MFA failed: {e}")
+                    st.error(f"MFA failed: {type(e).__name__}. Log in again to get a new code.")
 
     st.divider()
     if st.button("Load demo data", help="Fake data so you can explore before connecting Garmin"):

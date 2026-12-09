@@ -19,9 +19,9 @@ every time you sync. Every change comes with a plain-English reason.
 ```bash
 cd marathon-coach
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock   # exact, audited, hash-verified versions
 
-streamlit run app.py          # opens the dashboard in your browser
+streamlit run app.py          # opens the dashboard at http://localhost:8501 (this computer only)
 ```
 
 1. **First run:** answer the setup questions: age, height, weight (~150 lb), goal
@@ -111,6 +111,34 @@ All data stays on your machine in `data/coach.db` (git-ignored).
 **If Garmin login breaks:** Garmin changes its login flow from time to time. Run
 `pip install -U garminconnect` first; that is almost always the fix. Delete
 `~/.garminconnect` and log in again if old tokens are still being rejected.
+
+## Security
+
+This app handles your Garmin login and personal health data, so it's locked down by default:
+
+| Area | Protection |
+|---|---|
+| **Dependencies** | Every package is pinned in `requirements.lock` with SHA-256 hashes, so a tampered or substituted package fails to install. `pip-audit` reported **no known vulnerabilities** across all 40 packages (Dec 9, 2026). |
+| **Ongoing checks** | A GitHub Actions workflow runs `pip-audit`, `bandit` and the tests on every change and **weekly**, so newly published vulnerabilities get caught. Dependabot opens PRs for security updates. |
+| **Garmin password** | Never written to disk, logs or the database. The CLI reads it with `getpass` (no echo). The web form clears it right after submit. Only OAuth tokens are kept, in `~/.garminconnect`, owner-only (`0600` file in a `0700` folder, with symlink protection). Delete that folder to sign out. |
+| **Network exposure** | `.streamlit/config.toml` binds the dashboard to `127.0.0.1`: it can't be reached from your Wi-Fi or the internet. XSRF protection is on, Streamlit telemetry is off, and error details aren't shown in the browser. |
+| **Your data** | Stays on your machine in `data/coach.db` (git-ignored), with owner-only permissions (`0600`). Nothing is sent anywhere except to Garmin itself. |
+| **Database queries** | All values are bound parameters. Column names come from fixed allow-lists, and tests check that injection attempts are rejected. |
+| **Garmin library choice** | `garminconnect` 0.3.22 has its own maintained login. The deprecated `garth` library is not used. |
+
+**Your part:**
+- Install with `--require-hashes -r requirements.lock`.
+- Don't change `server.address` to `0.0.0.0`.
+- Update deps when Dependabot or the weekly audit flags something: run `uv pip compile requirements.txt --generate-hashes --universal -o requirements.lock`, then `pip-audit -r requirements.lock`.
+- Turn on two-factor authentication on your Garmin account (the app supports MFA).
+
+To re-run the checks yourself:
+
+```bash
+pip install pip-audit bandit
+pip-audit -r requirements.lock --require-hashes --disable-pip
+bandit -q -r coach app.py cli.py
+```
 
 ## Run the tests
 

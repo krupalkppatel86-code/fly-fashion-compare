@@ -50,7 +50,7 @@ def connect(
     except ImportError as e:  # pragma: no cover
         raise GarminUnavailable("pip install -r requirements.txt") from e
 
-    config.TOKEN_DIR.mkdir(parents=True, exist_ok=True)
+    config.TOKEN_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     # With a tokenstore path, garminconnect tries the saved tokens first, falls back to
     # email/password (+MFA) if they're missing or stale, and saves fresh tokens.
     g = Garmin(email=email or None, password=password or None, prompt_mfa=mfa_callback)
@@ -70,7 +70,7 @@ def start_login(email: str, password: str):
     wants an MFA code — then call finish_login(client, state, code)."""
     from garminconnect import Garmin
 
-    config.TOKEN_DIR.mkdir(parents=True, exist_ok=True)
+    config.TOKEN_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     g = Garmin(email=email, password=password, return_on_mfa=True)
     status, state = g.login()
     if status == "needs_mfa":
