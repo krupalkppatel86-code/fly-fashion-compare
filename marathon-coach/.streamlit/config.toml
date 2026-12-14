@@ -1,0 +1,19 @@
+# Security-hardened defaults. Your dashboard holds health data and a Garmin login form,
+# so it is reachable ONLY from this computer, not from your Wi-Fi or the internet.
+[server]
+address = "127.0.0.1"          # never listen on the network
+headless = true
+enableXsrfProtection = true    # block cross-site form submissions
+enableCORS = true
+maxUploadSize = 1              # MB; the app takes no uploads
+
+[browser]
+gatherUsageStats = false       # no telemetry to Streamlit
+serverAddress = "localhost"
+
+[client]
+showErrorDetails = "none"      # don't show tracebacks (paths, internals) in the browser
+toolbarMode = "minimal"
+
+[runner]
+magicEnabled = false

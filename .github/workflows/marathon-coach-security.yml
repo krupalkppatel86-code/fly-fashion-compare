@@ -1,0 +1,35 @@
+name: marathon-coach security & tests
+
+on:
+  push:
+    paths: ["marathon-coach/**", ".github/workflows/marathon-coach-security.yml"]
+  pull_request:
+    paths: ["marathon-coach/**"]
+  schedule:
+    - cron: "17 9 * * 1"   # weekly: catch newly published CVEs in locked deps
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marathon-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked, hash-verified dependencies
+        run: pip install --require-hashes -r requirements.lock
+      - name: Audit dependencies for known vulnerabilities
+        run: pip install pip-audit && pip-audit -r requirements.lock --require-hashes --disable-pip --strict
+      - name: Static security analysis
+        run: pip install bandit && bandit -q -r coach app.py cli.py
+      - name: Tests
+        run: pip install pytest && python -m pytest -q
