@@ -4,4 +4,4 @@
 garminconnect>=0.3.22,<0.4   # Garmin Connect API; own login since Garmin's 2026 auth change (garth is deprecated)
 streamlit>=1.68,<2           # local dashboard
 plotly>=7.2,<8               # charts
-pandas>=3.1,<4               # tables
+pandas>=3.1.2,<4               # tables
