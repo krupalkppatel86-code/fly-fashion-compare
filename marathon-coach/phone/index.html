@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marathon coach</title>
-<meta name="claude:search" content="A personal marathon training coach for the Jersey City Marathon on April 18, 2027. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
+<meta name="claude:search" content="A personal training coach for the Jersey City Half Marathon or Marathon on April 18, 2027. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -101,13 +101,14 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 
 <section class="band hero" id="today">
  <div class="wrap">
-  <div class="top"><h1>Jersey City Marathon</h1><div class="cd"><b id="days">–</b> days · Sun Apr 18, 2027 · 7:00 AM Newport</div></div>
+  <div class="top"><h1 id="raceName">Jersey City Half Marathon</h1><div class="cd"><b id="days">–</b> days · Sun Apr 18, 2027 · 7:00 AM Newport</div></div>
 
   <div id="setup" class="hide">
    <div class="bib">
     <div class="lab"><span>Let's build your plan</span><span>Step 1 of 1</span></div>
     <p class="det" style="margin:14px 0">Answer a few questions. Your plan then adapts every time you log a run or check in.</p>
     <form id="fSetup">
+     <label>Race<select id="pDist"><option value="half" selected>Half marathon (13.1 mi)</option><option value="full">Full marathon (26.2 mi)</option></select></label>
      <label>Age<input id="pAge" type="number" inputmode="numeric" min="16" max="90" required></label>
      <label>Sex (for calorie math)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
      <label>Height (inches)<input id="pHt" type="number" step="0.5" min="48" max="90" placeholder="68 = 5'8&quot;" required></label>
@@ -119,7 +120,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
      <label>Recent race (optional)<select id="pRd"><option value="">None</option><option value="5000">5K</option><option value="10000">10K</option><option value="21097.5">Half marathon</option><option value="42195">Marathon</option></select></label>
      <label>Race time (h:mm:ss or mm:ss)<input id="pRt" placeholder="52:30" inputmode="numeric"></label>
      <label>Max weekly miles (blank = auto)<input id="pMax" type="number" step="1" min="15" max="100"></label>
-     <label class="chk full"><input id="pFirst" type="checkbox" checked> This is my first marathon</label>
+     <label class="chk full"><input id="pFirst" type="checkbox" checked> This is my first race at this distance</label>
      <div class="full"><button class="pri" type="submit">Build my plan</button></div>
     </form>
    </div>
@@ -272,7 +273,13 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 
 <script>
 {
-const RACE=new Date(2027,3,18), MPM=1609.344, MAR_M=42195, MAR_MI=26.2188, KG=0.45359237;
+const RACE=new Date(2027,3,18), MPM=1609.344, KG=0.45359237;
+const RC={
+ half:{name:'Jersey City Half Marathon',short:'half',m:21097.5,mi:13.1094,race:13.1,long:[12,14],alt:9,cap:[30,40],tw:1,taper:[[.7,9,.7]],peakW:3,share:.5,step:[.5,1.5],raceAdd:.4,longMin:9,pace:'half-marathon pace',
+  fuelRace:'30-60 g carbs per hour (a gel around miles 5 and 9)',raceFocus:'Rest, eat normal carb-rich meals the last 1-2 days (7-8 g per kg), lay out your kit.',carb:'For a half, carb-rich meals for 1-2 days before (7-8 g per kg) are enough; no big carb-load needed.'},
+ full:{name:'Jersey City Marathon',short:'marathon',m:42195,mi:26.2188,race:26.2,long:[20,20],alt:15,cap:[42,55],tw:2,taper:[[.75,13,.65],[.55,10,.5]],peakW:4,share:.55,step:[1,2],raceAdd:.35,longMin:12,pace:'marathon pace',
+  fuelRace:'60-90 g carbs per hour; drink to thirst',raceFocus:'Rest, carb-load the last 2-3 days (8-10 g per kg per day), lay out your kit.',carb:'Carb-load 8-10 g per kg for the 2-3 days before the race.'}};
+const RD=()=>RC[st.profile?.dist==='full'?'full':'half'];
 const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -312,8 +319,8 @@ const vdotOf=(m,s)=>{const t=s/60;return vo2(m/t)/pctMax(t)};
 const velFor=v=>{const a=0.000104,b=0.182258,c=-4.60-v;return(-b+Math.sqrt(b*b-4*a*c))/(2*a)};
 function raceTime(vd,m){let lo=m/600*60,hi=m/50*60;for(let i=0;i<80;i++){const mid=(lo+hi)/2;if(vdotOf(m,mid)>vd)lo=mid;else hi=mid}return(lo+hi)/2}
 const spm=v=>MPM/v*60;
-function paces(vd){const at=f=>spm(velFor(vd*f));const mp=raceTime(vd,MAR_M)/MAR_MI;
- return{'Easy / long':[at(.74),at(.62)],'Marathon':[mp-5,mp+5],'Threshold (tempo)':[at(.88)-3,at(.88)+5],'Interval (VO2max)':[at(.98)-3,at(.98)+3],'Strides':[at(1.05)-5,at(1.05)]}}
+function paces(vd){const at=f=>spm(velFor(vd*f));const D=RD(),mp=raceTime(vd,D.m)/D.mi;
+ return{'Easy / long':[at(.74),at(.62)],'Race pace':[mp-4,mp+4],'Threshold (tempo)':[at(.88)-3,at(.88)+5],'Interval (VO2max)':[at(.98)-3,at(.98)+3],'Strides':[at(1.05)-5,at(1.05)]}}
 const rng=(P,k)=>`${fmtPace(P[k][0])}–${fmtPace(P[k][1])}/mi`;
 
 function weekly(runs,weeks,today){
@@ -360,20 +367,20 @@ function readiness(today){
 }
 
 // ---------- planner ----------
-function phase(i,n){if(i===n-1)return'Race';if(i>=n-3)return'Taper';const b=n-3;if(i>=b-4)return'Peak';if(i<Math.max(2,Math.floor(b/3)))return'Base';return'Build'}
+function phase(i,n){const D=RD(),b=n-1-D.tw;if(i===n-1)return'Race';if(i>=b)return'Taper';if(i>=b-D.peakW)return'Peak';if(i<Math.max(2,Math.floor(b/3)))return'Base';return'Build'}
 function curve(sm,sl,n,p){
- const cap=+p.maxMiles||(p.first!==false?42:55),LC=20;let m=Math.max(sm,8),L=Math.max(sl,4);const out=[];const pk=n-4;
+ const D=RD(),fi=p.first!==false?0:1,cap=+p.maxMiles||D.cap[fi],LC=D.long[fi];let m=Math.max(sm,8),L=Math.max(sl,4);const out=[];const pk=n-2-D.tw;
  for(let i=0;i<n;i++){const ph=phase(i,n);if(ph==='Taper'||ph==='Race')continue;
   const cut=(i+1)%4===0&&i<pk;
-  if(i>0&&!cut){m=Math.min(cap,Math.max(m*1.1,m+1.5));let wl=0;for(let j=i;j<=pk;j++)if((j+1)%4!==0)wl++;wl=Math.max(1,wl);L=Math.min(LC,L+Math.min(2,Math.max(1,(LC-L)/wl)))}
+  if(i>0&&!cut){m=Math.min(cap,Math.max(m*1.1,m+1.5));let wl=0;for(let j=i;j<=pk;j++)if((j+1)%4!==0)wl++;wl=Math.max(1,wl);L=Math.min(LC,L+Math.min(D.step[1],Math.max(D.step[0],(LC-L)/wl)))}
   let wm=cut?m*.8:m,wL=cut?L*.7:L;
-  if(!cut&&wL>=LC-.5&&(pk-i)%2===1)wL=15;
-  wm=Math.max(wm,wL/.55);out.push([wm,wL])}
+  if(!cut&&wL>=LC-.5&&(pk-i)%2===1)wL=D.alt;
+  wm=Math.max(wm,wL/D.share);out.push([wm,wL])}
  const pm=Math.max(m,...out.map(x=>x[0])),pL=Math.max(L,...out.map(x=>x[1]));
- const taper=[[pm*.75,Math.min(13,pL*.65)],[pm*.55,Math.min(10,pL*.5)]];
+ const taper=D.taper.map(([a,b,c])=>[pm*a,Math.min(b,pL*c)]);
  let tw=0;for(let i=0;i<n;i++)if(phase(i,n)==='Taper')tw++;
- out.push(...taper.slice(2-tw));out.push([pm*.35+26.2,26.2]);
- const r=out.slice(0,n).map(([a,b])=>[half(a),half(b)]);r[r.length-1][1]=26.2;return r;
+ out.push(...taper.slice(taper.length-tw));out.push([pm*D.raceAdd+D.race,D.race]);
+ const r=out.slice(0,n).map(([a,b])=>[half(a),half(b)]);r[r.length-1][1]=D.race;return r;
 }
 const LAY={3:{1:'Q',3:'E',6:'L'},4:{1:'Q',3:'E',4:'E',6:'L'},5:{1:'Q',2:'E',3:'Q2',4:'E',6:'L'},6:{0:'E',1:'Q',2:'E',3:'Q2',4:'E',6:'L'}};
 const SDAYS={3:[0,4],4:[0,3],5:[0,3],6:[2,5]};
@@ -383,21 +390,22 @@ const STR={
  Peak:['Strength, maintain (25 min)','2x6 moderate: split squat, single-leg RDL, hip thrust, calf raise; side plank 2x30s. Never the day before a long run or workout.'],
  Taper:['Mobility and light activation (15 min)','Bodyweight glute bridge, clamshell, calf raise 2x15, hip flexor and calf stretching.'],
  Race:['Mobility only (10 min)','Leg swings, ankle circles, easy stretching. No new soreness this week.']};
-const FOCUS={Base:'Aerobic base and strength foundation. Consistency beats intensity.',Build:'Threshold work and marathon-pace running arrive. The long run grows.',Peak:'Biggest weeks. Protect sleep and fueling; no aggressive dieting now.',Taper:'Volume drops, intensity stays. Eat at maintenance and trust the work.',Race:'Rest, carb-load the last 2-3 days (8-10 g per kg per day), lay out your kit.'};
+const FOCUS={Base:'Aerobic base and strength foundation. Consistency beats intensity.',Build:'Threshold work and race-pace running arrive. The long run grows.',Peak:'Biggest weeks. Protect sleep and fueling; no aggressive dieting now.',Taper:'Volume drops, intensity stays. Eat at maintenance and trust the work.',Race:'Rest, carb-load the last 2-3 days (8-10 g per kg per day), lay out your kit.'};
 function quality(ph,slot,mi,P,i){
- const E=P?rng(P,'Easy / long'):'conversational pace',M=P?rng(P,'Marathon'):'goal pace',T=P?rng(P,'Threshold (tempo)'):'comfortably hard',I=P?rng(P,'Interval (VO2max)'):'hard',R=P?rng(P,'Strides'):'fast and relaxed';
+ const E=P?rng(P,'Easy / long'):'conversational pace',M=P?rng(P,'Race pace'):'goal pace',T=P?rng(P,'Threshold (tempo)'):'comfortably hard',I=P?rng(P,'Interval (VO2max)'):'hard',R=P?rng(P,'Strides'):'fast and relaxed';
  if(slot==='Q2'){if(ph==='Base')return['Easy run with hills',`${mi} mi easy (${E}) with 6x45s uphill at strong effort, jog down.`];
-  const mp=Math.min(10,Math.max(3,Math.round(mi*.6)));return['Marathon-pace run',`${mi} mi: 1-2 mi easy, ${mp} mi at marathon pace (${M}), rest easy.`]}
+  const D=RD(),mp=D.short==='half'?Math.min(6,Math.max(2,Math.round(mi*.5))):Math.min(10,Math.max(3,Math.round(mi*.6)));return['Race-pace run',`${mi} mi: 1-2 mi easy, ${mp} mi at ${D.pace} (${M}), rest easy.`]}
  if(ph==='Base')return['Easy run with strides',`${mi} mi easy (${E}), then 6x20s strides (${R}) with full recovery.`];
  if(ph==='Build'){const t=Math.min(5,Math.max(2,Math.round(mi*.45)));return i%2?['Cruise intervals',`${mi} mi: warm up, ${t}x1 mi at threshold (${T}) with 1 min jog, cool down.`]:['Tempo run',`${mi} mi: 1.5 mi easy, ${t} mi steady at threshold (${T}), cool down.`]}
+ if(ph==='Peak'&&RD().short==='half'&&i%2)return['Race-pace intervals',`${mi} mi: 1.5 mi warm-up, 3x2 mi at ${RD().pace} (${M}) with 3 min jog, cool down.`];
  if(ph==='Peak')return['VO2max intervals',`${mi} mi: 2 mi warm-up, ${mi<7?5:6}x1000m at interval pace (${I}) with 2-3 min jog, cool down.`];
- if(ph==='Taper')return['Sharpening',`${mi} mi: 2 mi easy, 3x1 mi at marathon pace (${M}) with 2 min jog, 4 strides.`];
+ if(ph==='Taper')return['Sharpening',`${mi} mi: 2 mi easy, 3x1 mi at ${RD().pace} (${M}) with 2 min jog, 4 strides.`];
  return['Shakeout with strides',`${mi} mi very easy, 4x20s strides. Feel fresh, not fit.`];
 }
 function longRun(ph,mi,P,i,first){
- const E=P?rng(P,'Easy / long'):'conversational pace',M=P?fmtPace(P.Marathon[0])+'/mi':'goal pace';
+ const E=P?rng(P,'Easy / long'):'conversational pace',M=P?fmtPace(P['Race pace'][0])+'/mi':'goal pace',D=RD();
  const fuel=mi>=10?' Practise fueling: 30-60 g carbs per hour from minute 45, with the gels you will race with.':'';
- if((ph==='Build'||ph==='Peak')&&mi>=12&&(i%2===0||!first)){const mp=first?2:Math.min(6,Math.round(mi/3));return['Long run, fast finish',`${mi} mi at ${E}; last ${mp} mi at marathon pace (${M}).${fuel}`]}
+ if((ph==='Build'||ph==='Peak')&&mi>=D.longMin&&(i%2===0||!first)){const mp=D.short==='half'?(first?2:3):(first?2:Math.min(6,Math.round(mi/3)));return['Long run, fast finish',`${mi} mi at ${E}; last ${mp} mi at ${D.pace} (${M}).${fuel}`]}
  return['Long run',`${mi} mi easy at ${E}; slower is fine, time on feet is the point.${fuel}`];
 }
 function buildPlan(today){
@@ -408,7 +416,7 @@ function buildPlan(today){
  if(act.some(x=>x>0)){base=act.reduce((a,b)=>a+b,0)/4;lb=Math.max(...done.map(w=>w.long));adj.push(`Baseline from your log: ${base.toFixed(1)} mi/week over the last 4 weeks, longest run ${lb.toFixed(1)} mi.`)}
  else{base=+p.miles||10;lb=+p.long||4;adj.push(`No runs logged yet, so the plan starts from your stated ${base} mi/week and ${lb} mi long run.`)}
  let sm=base;const lastKey=ymd(addD(thisWk,-7)),prev=st.plans[lastKey],lastAct=done.at(-1).miles;
- if(prev&&prev.miles){const r=lastAct/prev.miles;
+ if(prev&&prev.miles&&prev.dist===RD().short){const r=lastAct/prev.miles;
   if(r<.7){sm=Math.min(base,lastAct?lastAct*1.1:base*.8);adj.push(`Last week you ran ${lastAct.toFixed(1)} of ${prev.miles} planned miles (${Math.round(r*100)}%). Progression held: rebuilding from where you are.`)}
   else if(r>1.2)adj.push(`Last week you ran ${lastAct.toFixed(1)} mi against ${prev.miles} planned. Extra miles add injury risk faster than fitness; stay closer to plan.`);
   else{sm=Math.max(base,lastAct);adj.push(`Last week: ${lastAct.toFixed(1)} of ${prev.miles} mi (${Math.round(r*100)}%). On track, progressing.`)}}
@@ -421,7 +429,7 @@ function buildPlan(today){
  let swap=rd.score<45||lf<=.8;
  if(pain){lf=Math.min(lf,.6);swap=true;adj.push('You flagged pain: recovery week. Run only if pain-free, or swap for bike or elliptical. If it lasts beyond 3-5 days or changes your stride, see a physio or sports doctor.')}
  else if(rd.score<45){lf=Math.min(lf,.85);adj.push(`Readiness ${rd.score}/100 (${rd.why.join('; ')}). Hard session swapped for easy running.`)}
- const[vd,vsrc]=estVdot(st.runs,p,today);const P=vd?paces(vd):null;const pred=vd?raceTime(vd,MAR_M):null;
+ const[vd,vsrc]=estVdot(st.runs,p,today);const P=vd?paces(vd):null;const D=RD(),pred=vd?raceTime(vd,D.m):null;
  const cv=curve(sm,lb,n,p),rpw=+p.rpw||4,lay=LAY[rpw]||LAY[4],first=p.first!==false;const weeks=[];
  wks.forEach((ws,i)=>{
   let[mi,lm]=cv[i];const ph=phase(i,n);
@@ -433,7 +441,7 @@ function buildPlan(today){
   const ses=[];
   for(let d=0;d<7;d++){const day=ymd(addD(ws,d)),role=roles[d],str=sd.includes(d)?STR[ph]:null;
    if(!role){ses.push({d,day,kind:str?'strength':'rest',title:str?'Strength, no running':'Rest day',mi:0,det:d===5||ph==='Race'?'Full rest. Legs up, hydrate, sleep.':'Optional 30-45 min easy bike, swim or brisk walk: calories burned with no pounding.',str});continue}
-   if(role==='R'){ses.push({d,day,kind:'race',title:'Race day',mi:26.2,det:`7:00 AM, Newport. Goal pace ${pred?fmtPace(pred/MAR_MI)+'/mi':'by feel'}. First 3 mi 10-15 s/mi slower than goal; 60-90 g carbs per hour; drink to thirst.`});continue}
+   if(role==='R'){ses.push({d,day,kind:'race',title:'Race day',mi:D.race,det:`7:00 AM, Newport. Goal ${pred?fmtTime(pred)+' ('+fmtPace(pred/D.mi)+'/mi)':'by feel'}. First 2 mi 5-10 s/mi slower than goal; ${D.fuelRace}.`});continue}
    if(role==='L'){const[t,x]=longRun(ph,lm,P,i,first);ses.push({d,day,kind:'long',title:t,mi:lm,det:x,str});continue}
    let m=half(restMi*w[d]/tw);if(ph==='Race')m=d===5?2:Math.min(m,4);
    if(role.startsWith('Q')&&!(i===0&&swap)){const[t,x]=quality(ph,role,m,P,i);ses.push({d,day,kind:'quality',title:t,mi:m,det:x,str})}
@@ -441,7 +449,7 @@ function buildPlan(today){
   }
   weeks.push({i,start:ymd(ws),ph,mi:+ses.reduce((s,x)=>s+x.mi,0).toFixed(1),lm,ses});
  });
- if(pred)adj.push(`Current fitness (VDOT ${vd}, from ${vsrc}) predicts about ${fmtTime(pred)} for the marathon (${fmtPace(pred/MAR_MI)}/mi). Paces update as you get fitter.`);
+ if(pred)adj.push(`Current fitness (VDOT ${vd}, from ${vsrc}) predicts about ${fmtTime(pred)} for the ${D.short==='half'?'half marathon':'marathon'} (${fmtPace(pred/D.mi)}/mi). Paces update as you get fitter.`);
  return{weeks,adj,rd,vd,vsrc,P,pred};
 }
 
@@ -456,21 +464,21 @@ function nutrition(ph,longMi,today){
  const cals=st.checkins.slice(-6).map(c=>+c.cal).filter(Boolean);let cal=0;
  const runDay=weekly(st.runs,3,today).slice(0,2).reduce((s,x)=>s+x.miles,0)/14;
  if(cals.length&&ar!=null&&tr.length>=5){const intake=cals.reduce((a,b)=>a+b,0)/cals.length,real=intake+ar*3500/7;cal=Math.max(-400,Math.min(400,real-(maint+runDay*kpm)));msg.push(`From your logged intake (about ${Math.round(intake)} kcal/day) and weight trend, your real burn is about ${Math.round(real)} kcal/day; targets adjusted by ${cal>0?'+':''}${Math.round(cal)}.`)}
- else if(ar!=null&&tr.length>=5&&target>0){if(target-ar>.3){cal=-150;msg.push(`Trend loss ${ar.toFixed(2)} lb/week vs target ${target.toFixed(2)}: trimming about 150 kcal/day, mostly on rest days.`)}else if(ar>w*.01){cal=250;msg.push(`Losing ${ar.toFixed(2)} lb/week is too fast for marathon training (muscle loss and injury risk). Adding about 250 kcal/day.`)}else msg.push(`Losing ${ar.toFixed(2)} lb/week on trend: right on target.`)}
+ else if(ar!=null&&tr.length>=5&&target>0){if(target-ar>.3){cal=-150;msg.push(`Trend loss ${ar.toFixed(2)} lb/week vs target ${target.toFixed(2)}: trimming about 150 kcal/day, mostly on rest days.`)}else if(ar>w*.01){cal=250;msg.push(`Losing ${ar.toFixed(2)} lb/week is too fast for race training (muscle loss and injury risk). Adding about 250 kcal/day.`)}else msg.push(`Losing ${ar.toFixed(2)} lb/week on trend: right on target.`)}
  maint+=cal;const def=target*3500/7,kgw=w*KG,prot=Math.round(kgw*(target>0?2:1.7));
  const day=(mi,cg,share)=>{let k=Math.max(maint+mi*kpm-def*share,bmr*1.1);const fat=Math.max(kgw*.8,k*.25/9),carbs=Math.max(kgw*cg,(k-prot*4-fat*9)/4);k=prot*4+carbs*4+fat*9;return[Math.round(k/10)*10,prot,Math.round(carbs),Math.round(fat)]};
  const rows=[['Rest or strength day',...day(0,3,1.4)],['Easy run day',...day(5,4.5,1.1)],['Workout day',...day(6,5.5,.7)],[`Long run day (${longMi} mi)`,...day(longMi,longMi>=12?7:6,0)]];
- const wl=Math.max(0,daysBetween(today,RACE)/7-3),r=Math.min(target,ar&&ar>0?ar:target),proj=+Math.max(goal||0,w-r*wl).toFixed(1);
+ const wl=Math.max(0,daysBetween(today,RACE)/7-RD().tw-1),r=Math.min(target,ar&&ar>0?ar:target),proj=+Math.max(goal||0,w-r*wl).toFixed(1);
  if(goal&&proj>goal+.5)msg.push(`At a safe pace you'll reach about ${proj} lb by race day; ${goal} lb works better as a post-race goal. Each pound lost is worth roughly 1-2 s per mile.`);
  msg.push('Never diet on long-run day. Eat 30-60 g carbs per hour on runs over 75 minutes.');
- if(ph==='Taper'||ph==='Race')msg.push('Taper and race week: maintenance calories. Carb-load 8-10 g per kg for the 2-3 days before the race.');
+ if(ph==='Taper'||ph==='Race')msg.push('Taper and race week: maintenance calories. '+RD().carb);
  return{tw,ar,target,proj,goal,rows,msg,maint:Math.round(maint),tr};
 }
 
 // ---------- render ----------
 function figs(){
  const wk=plan.weeks[0],done=weekly(st.runs,1,TODAY)[0].miles;
- const f=[[plan.pred?fmtTime(plan.pred):'–','Predicted marathon',plan.vd?`VDOT ${plan.vd}`:'Log a run to estimate'],
+ const f=[[plan.pred?fmtTime(plan.pred):'–','Predicted '+(RD().short==='half'?'half':'marathon'),plan.vd?`VDOT ${plan.vd}`:'Log a run to estimate'],
   [`${done.toFixed(1)} / ${wk.mi}`,'Miles this week',wk.ph+' phase'],
   [nut.tw?nut.tw.toFixed(1):'–','Trend weight (lb)',nut.ar!=null?`${nut.ar>=0?'−':'+'}${Math.abs(nut.ar).toFixed(2)} lb/week`:'Check in weekly'],
   [`${plan.rd.score}`,'Readiness / 100',plan.rd.label]];
@@ -491,7 +499,7 @@ function planView(){
  const max=Math.max(...plan.weeks.map(w=>w.mi));
  $('planBars').innerHTML=plan.weeks.map(w=>`<div class="bar${w.i===0?' cur':''}"><span>${sdate(w.start)}</span><div class="t"><div class="f" style="width:${w.mi/max*100}%"></div><div class="f long" style="width:${w.lm/max*100}%"></div></div><span>${w.mi} mi</span></div>`).join('');
  $('paceLine').textContent=plan.weeks.length+' weeks · peak '+max+' mi';
- $('weeks').innerHTML=plan.weeks.map(w=>`<details class="wk"${w.i===0?' open':''}><summary>Week ${w.i+1} · ${sdate(w.start)} <span class="ph">${w.ph}</span> ${w.mi} mi · long ${w.lm}</summary><p class="note">${esc(FOCUS[w.ph])}</p>${w.ses.map(s=>`<div class="ses"><span class="w">${WD[s.d]} ${sdate(s.day)}</span><span><b>${esc(s.title)}</b>${s.mi?' · '+s.mi+' mi':''}<br>${esc(s.det)}${s.str?`<br><span class="s">${esc(s.str[0])}: ${esc(s.str[1])}</span>`:''}</span></div>`).join('')}</details>`).join('');
+ $('weeks').innerHTML=plan.weeks.map(w=>`<details class="wk"${w.i===0?' open':''}><summary>Week ${w.i+1} · ${sdate(w.start)} <span class="ph">${w.ph}</span> ${w.mi} mi · long ${w.lm}</summary><p class="note">${esc(w.ph==='Race'?RD().raceFocus:FOCUS[w.ph])}</p>${w.ses.map(s=>`<div class="ses"><span class="w">${WD[s.d]} ${sdate(s.day)}</span><span><b>${esc(s.title)}</b>${s.mi?' · '+s.mi+' mi':''}<br>${esc(s.det)}${s.str?`<br><span class="s">${esc(s.str[0])}: ${esc(s.str[1])}</span>`:''}</span></div>`).join('')}</details>`).join('');
 }
 function progress(){
  const fr=st.runs.length?wkStart(pd(st.runs.map(r=>r.date).sort()[0])):wkStart(TODAY),nW=Math.min(10,Math.max(1,Math.round((wkStart(TODAY)-fr)/6048e5)+1));
@@ -525,10 +533,10 @@ function logs(){
  $('runTbl').innerHTML=R.length?'<thead><tr><th>Date</th><th>Miles</th><th>Time</th><th>Pace</th><th>HR</th><th></th></tr></thead><tbody>'+R.map(r=>`<tr><td>${sdate(r.date)}</td><td class="n">${esc(r.miles)}</td><td class="n">${fmtTime(r.sec)}</td><td class="n">${fmtPace(r.sec/r.miles)}</td><td class="n">${esc(r.hr||'')}</td><td><button class="del" data-del="runs" data-k="${esc(r.id)}" aria-label="Delete run">Delete</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>No runs yet. Tap “Log a run” after your next one.</td></tr></tbody>';
  const C=[...st.checkins].sort((a,b)=>a.date<b.date?1:-1).slice(0,20);
  $('chkTbl').innerHTML=C.length?'<thead><tr><th>Date</th><th>Weight</th><th>Energy</th><th>Sore</th><th>Pain</th><th></th></tr></thead><tbody>'+C.map(c=>`<tr><td>${sdate(c.date)}</td><td class="n">${esc(c.weight||'')}</td><td class="n">${esc(c.energy)}</td><td class="n">${esc(c.sore)}</td><td>${c.pain?'Yes'+(c.note?': '+esc(c.note):''):''}</td><td><button class="del" data-del="checkins" data-k="${esc(c.date)}" aria-label="Delete check-in">Delete</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>No check-ins yet.</td></tr></tbody>';
- const p=st.profile;$('profLine').textContent=`Age ${p.age} · ${p.height} in · goal ${p.goal} lb · ${p.rpw} runs/week${p.first!==false?' · first marathon':''}`;
+ const p=st.profile;$('profLine').textContent=`${RD().name} · Age ${p.age} · ${p.height} in · goal ${p.goal} lb · ${p.rpw} runs/week${p.first!==false?' · first time at this distance':''}`;
 }
 function render(){
- TODAY=new Date();$('days').textContent=Math.max(0,daysBetween(TODAY,RACE));
+ TODAY=new Date();$('raceName').textContent=RD().name;$('days').textContent=Math.max(0,daysBetween(TODAY,RACE));
  if(!st.profile){$('setup').classList.remove('hide');$('main').classList.add('hide');for(const s of['plan','progress','coach','history','settings'])$(s).classList.add('hide');return}
  $('setup').classList.add('hide');$('main').classList.remove('hide');for(const s of['plan','progress','coach','history','settings'])$(s).classList.remove('hide');
  if(daysBetween(TODAY,RACE)<0){$('status').textContent='Race day has passed. Congratulations!';return}
@@ -537,8 +545,8 @@ function render(){
  freeze();
 }
 async function freeze(){
- const wk=plan.weeks[0];if(st.plans[wk.start]||!loaded)return;
- st.plans[wk.start]={week:wk.start,miles:wk.mi,ph:wk.ph,at:Date.now()};
+ const wk=plan.weeks[0];if(st.plans[wk.start]?.dist===RD().short||!loaded)return;
+ st.plans[wk.start]={week:wk.start,miles:wk.mi,ph:wk.ph,dist:RD().short,at:Date.now()};
  try{await put('plans',wk.start,st.plans[wk.start])}catch(e){}
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)}
@@ -565,9 +573,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(
  save(()=>del(kind,k),'Deleted.')});
 $('fSetup').onsubmit=e=>{e.preventDefault();
  const rd=+$('pRd').value||null,rs=rd?parseTime($('pRt').value):null;
- const p={age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
+ const p={dist:$('pDist').value,age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
  st.profile=p;save(()=>put('profile',null,p),'Plan built.')};
-$('bEdit').onclick=()=>{const p=st.profile;$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
+$('bEdit').onclick=()=>{const p=st.profile;$('pDist').value=p.dist==='full'?'full':'half';$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
  $('setup').classList.remove('hide');$('main').classList.add('hide');$('today').scrollIntoView({behavior:'smooth'})};
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(st,null,1));toast('Copied your data')}catch(e){toast('Copy was blocked by the browser')}};
 
@@ -575,7 +583,7 @@ $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.string
 let sample=null;
 function summary(){
  const wk=plan.weeks[0];
- return JSON.stringify({today:ymd(TODAY),race:'Jersey City Marathon 2027-04-18',daysLeft:daysBetween(TODAY,RACE),profile:{...st.profile,created:undefined},
+ return JSON.stringify({today:ymd(TODAY),race:RD().name+' 2027-04-18 ('+RD().race+' mi)',daysLeft:daysBetween(TODAY,RACE),profile:{...st.profile,created:undefined},
   readiness:plan.rd,fitness:{vdot:plan.vd,source:plan.vsrc,predicted:plan.pred?fmtTime(plan.pred):null},
   thisWeek:{phase:wk.ph,miles:wk.mi,sessions:wk.ses.map(s=>({day:WD[s.d]+' '+s.day,title:s.title,miles:s.mi,detail:s.det,strength:s.str?.[0]}))},
   whyPlanChanged:plan.adj,last6Weeks:weekly(st.runs,6,TODAY).map(w=>({week:ymd(w.week),miles:+w.miles.toFixed(1),runs:w.runs,long:+w.long.toFixed(1),planned:st.plans[ymd(w.week)]?.miles??null})),
@@ -586,7 +594,7 @@ function summary(){
 async function ask(q){
  if(!sample){$('aOut').textContent='The coach is not available in this view.';return}
  $('aBtn').disabled=true;$('aOut').textContent='Thinking…';
- const prompt=`You are an experienced, encouraging marathon and nutrition coach. The runner is training for the Jersey City Marathon (Apr 18, 2027) and wants to lose weight safely. Here is their current data and the plan this app generated (JSON):\n${summary()}\n\nQuestion: ${q}\n\nAnswer in plain text, no markdown headings, under 200 words. Be specific to their numbers. If they mention pain that changes their stride, chest pain, dizziness or illness, tell them to stop and see a doctor. Do not contradict the safety limits in the plan.`;
+ const prompt=`You are an experienced, encouraging running and nutrition coach. The runner is training for the ${RD().name} (${RD().race} miles, Apr 18, 2027) and wants to lose weight safely. Here is their current data and the plan this app generated (JSON):\n${summary()}\n\nQuestion: ${q}\n\nAnswer in plain text, no markdown headings, under 200 words. Be specific to their numbers. If they mention pain that changes their stride, chest pain, dizziness or illness, tell them to stop and see a doctor. Do not contradict the safety limits in the plan.`;
  try{const r=await sample(prompt,{onText:({text})=>{$('aOut').textContent=text},cache:false});$('aOut').textContent=r.text}
  catch(e){$('aOut').textContent=e?.code==='rate_limited'?'You have hit your Claude usage limit for now. Try again later.':e?.code==='not_granted'?'Allow the coach in the prompt to use it.':'The coach could not answer right now.'}
  finally{$('aBtn').disabled=false}
