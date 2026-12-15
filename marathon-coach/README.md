@@ -45,7 +45,33 @@ python cli.py plan       # this week's plan + reasons
 python cli.py report --out report.md   # summary you can paste to Claude for a second opinion
 ```
 
-## What it pulls from Garmin
+## Phone app + Garmin Personal API (no password)
+
+`phone/index.html` is the phone app, published as a private Claude artifact.
+`coach/garmin_personal.py` feeds it from Garmin's official, read-only
+**Personal API**:
+
+1. In Garmin Connect, create a Personal API key and save it as the
+   `GARMIN_PERSONAL_API_KEY` environment variable of the Claude cloud
+   environment. Never put it in the repo or the chat.
+2. A scheduled task (6:41 AM and 8:41 PM Eastern) runs
+   `python -m coach.garmin_personal --out .sync/garmin.json`. The output is
+   numbers only, and `.sync/` is gitignored. The task then writes the result
+   into the artifact's `garmin/latest` document, which only the owner can read
+   or write.
+3. The app shows a recovery score (last night's HRV, resting HR, sleep and
+   Body Battery compared with your own 4-week normal), a post-run report
+   (splits, HR zones, cadence, stride, ground contact, HR drift, training
+   effect), your next session with adjustments, and 4-week trends. Garmin runs
+   feed the adaptive half-marathon plan.
+
+Endpoints verified on `personal.connectapi.garmin.com`: daily summary, sleep,
+HRV range, Body Battery, stress, steps, VO₂max, weight range, activity
+search, activity details and FIT download. Garmin's own Training Readiness,
+Training Status and race predictor are *not* exposed, so readiness is
+computed here.
+
+## What it pulls from Garmin (desktop dashboard)
 
 | Data | Used for |
 |---|---|
