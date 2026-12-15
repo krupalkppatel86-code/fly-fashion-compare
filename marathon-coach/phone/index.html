@@ -135,6 +135,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
      <label>Height (inches)<input id="pHt" type="number" step="0.5" min="48" max="90" placeholder="68 = 5'8&quot;" required></label>
      <label>Current weight (lb)<input id="pWt" type="number" step="0.1" min="80" max="400" value="150" required></label>
      <label>Goal weight (lb)<input id="pGoal" type="number" step="0.1" min="80" max="400" required></label>
+     <label>Goal finish time (h:mm:ss)<input id="pGoalT" value="2:30:00" placeholder="2:29:00" inputmode="numeric"></label>
      <label>Miles per week lately<input id="pMi" type="number" step="0.5" min="0" max="120" value="12" required></label>
      <label>Longest run last month (mi)<input id="pLong" type="number" step="0.5" min="0" max="30" value="5" required></label>
      <label>Runs per week<select id="pRpw"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
@@ -382,6 +383,7 @@ function acwr(runs,p,today){
   c+=L;if(age<7)a+=L}
  const cw=c/4;return{ratio:cw>0?a/cw:0,a,cw};
 }
+const goalS=p=>p&&p.goalS&&(v=>v>=15&&v<=85)(vdotOf(RD().m,p.goalS))?+p.goalS:null;
 const raceOk=p=>!!(p.raceM&&p.raceS)&&(v=>v>=15&&v<=85)(vdotOf(p.raceM,p.raceS));
 function estVdot(runs,p,today){
  const cut=ymd(addD(today,-42));
@@ -456,6 +458,13 @@ function longRun(ph,mi,P,i,first){
  if((ph==='Build'||ph==='Peak')&&mi>=D.longMin&&(i%2===0||!first)){const mp=D.short==='half'?(first?2:3):(first?2:Math.min(6,Math.round(mi/3)));return['Long run, fast finish',`${mi} mi at ${E}; last ${mp} mi at ${D.pace} (${M}).${fuel}`]}
  return['Long run',`${mi} mi easy at ${E}; slower is fine, time on feet is the point.${fuel}`];
 }
+// Progress checkpoints (Tuesdays). They replace that day's run and tell you if the goal is on track.
+const CHECKS={
+ '2026-12-29':g=>['Checkpoint: timed 1 mile','Warm up 10 min walking/easy jog, then 1 mile comfortably hard (walk if needed). Log it: it sets your starting fitness.',2],
+ '2027-01-19':g=>['Checkpoint: 2 miles nonstop','2 miles continuous at easy effort, no walking. On track if you run the whole way.',2],
+ '2027-02-09':g=>['Checkpoint: 5K time trial',`1 mi easy warm-up, then 3.1 mi steady-hard, then cool down. On track for ${g?fmtTime(g):'your goal'} if under 35:00.`,5],
+ '2027-03-02':g=>['Checkpoint: 3 miles at goal pace',`1 mi easy, 3 mi at goal pace (${g?fmtPace(g/RD().mi-5)+'-'+fmtPace(g/RD().mi+3):'goal pace'}/mi), 1 mi easy. On track if effort stays at 7/10 or lower.`,5],
+ '2027-03-16':g=>['Checkpoint: 5K time trial',`1 mi easy warm-up, 3.1 mi time trial, cool down. Under 32:00 means ${g?fmtTime(g):'your goal'} is realistic; 32:00-33:30 means aim for 2:30-2:38.`,5]};
 function buildPlan(today){
  const p=st.profile,thisWk=wkStart(today),raceWk=wkStart(RACE);const wks=[];
  for(let d=thisWk;d<=raceWk;d=addD(d,7))wks.push(d);const n=wks.length;const adj=[];
@@ -478,7 +487,16 @@ function buildPlan(today){
  if(pain){lf=Math.min(lf,.6);swap=true;adj.push('You flagged pain: recovery week. Run only if pain-free, or swap for bike or elliptical. If it lasts beyond 3-5 days or changes your stride, see a physio or sports doctor.')}
  else if(rd.score<45){lf=Math.min(lf,.85);adj.push(`Readiness ${rd.score}/100 (${rd.why.join('; ')}). Hard session swapped for easy running.`)}
  if(p.raceM&&p.raceS&&!raceOk(p))adj.push(`The race time in your profile (${fmtTime(p.raceS)}) isn't realistic for that distance, so it's ignored. Tap “Edit profile” and enter it as h:mm:ss, like 2:05:00.`);
- const[vd,vsrc]=estVdot(RUNS,p,today);const P=vd?paces(vd):null;const D=RD(),pred=vd?raceTime(vd,D.m):null;
+ const[vd,vsrc]=estVdot(RUNS,p,today);const D=RD(),pred=vd?raceTime(vd,D.m):null;
+ const gS=goalS(p),gv=gS?vdotOf(D.m,gS):null,gp=gS?gS/D.mi:null;
+ // Paces: easy/threshold/interval from your CURRENT fitness (safe); race pace = your GOAL pace.
+ // With no fitness estimate yet, everything comes from the goal, with easy runs kept extra slow.
+ let P=vd?paces(vd):gv?paces(gv):null;
+ if(P&&!vd&&gv)P['Easy / long']=paces(gv*.92)['Easy / long'];
+ if(P&&gp){P['Race pace']=[gp-5,gp+3];
+  // keep the order easy > race pace > tempo > intervals > strides
+  const cap=(k,off,w)=>{if(P[k][1]>gp-off)P[k]=[gp-off-w,gp-off]};cap('Threshold (tempo)',15,8);cap('Interval (VO2max)',45,6);cap('Strides',75,5);
+  if(P['Easy / long'][0]<gp+60)P['Easy / long']=[gp+60,Math.max(P['Easy / long'][1],gp+150)]}
  const cv=curve(sm,lb,n,p),rpw=+p.rpw||4,lay=LAY[rpw]||LAY[4],first=p.first!==false;const weeks=[];
  wks.forEach((ws,i)=>{
   let[mi,lm]=cv[i];const ph=phase(i,n);
@@ -490,16 +508,19 @@ function buildPlan(today){
   const ses=[];
   for(let d=0;d<7;d++){const day=ymd(addD(ws,d)),role=roles[d],str=sd.includes(d)?STR[ph]:null;
    if(!role){ses.push({d,day,kind:str?'strength':'rest',title:str?'Strength, no running':'Rest day',mi:0,det:d===5||ph==='Race'?'Full rest. Legs up, hydrate, sleep.':'Optional 30-45 min easy bike, swim or brisk walk: calories burned with no pounding.',str});continue}
-   if(role==='R'){ses.push({d,day,kind:'race',title:'Race day',mi:D.race,det:`7:00 AM, Newport. Goal ${pred?fmtTime(pred)+' ('+fmtPace(pred/D.mi)+'/mi)':'by feel'}. First 2 mi 5-10 s/mi slower than goal; ${D.fuelRace}.`});continue}
+   if(role==='R'){ses.push({d,day,kind:'race',title:'Race day',mi:D.race,det:`7:00 AM, Newport. Goal ${gS?fmtTime(gS)+' ('+fmtPace(gp)+'/mi)':pred?fmtTime(pred)+' ('+fmtPace(pred/D.mi)+'/mi)':'by feel'}. First 2 mi 5-10 s/mi slower than goal; ${D.fuelRace}.`});continue}
    if(role==='L'){const[t,x]=longRun(ph,lm,P,i,first);ses.push({d,day,kind:'long',title:t,mi:lm,det:x,str});continue}
    let m=half(restMi*w[d]/tw);if(ph==='Race')m=d===5?1.5:Math.min(m,d===1?3:2.5); // race week: short and easy
+   const cp=CHECKS[day];
+   if(cp&&role!=='L'){const[t,x,cm]=cp(gS);ses.push({d,day,kind:'quality',title:t,mi:Math.max(m,cm),det:x,str,check:true});continue}
    if(role.startsWith('Q')&&!(i===0&&swap)){const[t,x]=quality(ph,role,m,P,i);ses.push({d,day,kind:'quality',title:t,mi:m,det:x,str})}
    else ses.push({d,day,kind:'easy',title:'Easy run',mi:m,det:`${m} mi at ${P?rng(P,'Easy / long'):'conversational pace'}. You should be able to talk in full sentences.`,str});
   }
   weeks.push({i,start:ymd(ws),ph,mi:+ses.reduce((s,x)=>s+x.mi,0).toFixed(1),lm,ses});
  });
+ if(gS){const gap=pred?pred-gS:null;adj.push(pred?(gap>0?`Goal ${fmtTime(gS)} (${fmtPace(gp)}/mi). Current fitness predicts ${fmtTime(pred)}, so there is about ${Math.round(gap/60)} min to find by April 18. Checkpoints on the plan's Tuesdays show your progress.`:`Goal ${fmtTime(gS)} (${fmtPace(gp)}/mi). Current fitness already predicts ${fmtTime(pred)}. Stay healthy and consistent.`):`Goal ${fmtTime(gS)} means ${fmtPace(gp)}/mi on race day. Until you log runs of 2+ miles, paces come from your goal; the checkpoints show whether you're on track.`)}
  if(pred)adj.push(`Current fitness (VDOT ${vd}, from ${vsrc}) predicts about ${fmtTime(pred)} for the ${D.short==='half'?'half marathon':'marathon'} (${fmtPace(pred/D.mi)}/mi). Paces update as you get fitter.`);
- return{weeks,adj,rd,vd,vsrc,P,pred};
+ return{weeks,adj,rd,vd,vsrc,P,pred,gS};
 }
 
 // ---------- nutrition ----------
@@ -527,9 +548,10 @@ function nutrition(ph,longMi,today){
 // ---------- render ----------
 function figs(){
  const wk=plan.weeks[0],done=weekly(RUNS,1,TODAY)[0].miles;
- const f=[[plan.pred?fmtTime(plan.pred):'–','Predicted '+(RD().short==='half'?'half':'marathon'),plan.vd?`VDOT ${plan.vd}`:'Log a run to estimate'],
+ const gS=plan.gS,gw=+st.profile.goal||null;
+ const f=[[gS?fmtTime(gS):'–','Goal finish time',plan.pred?`Predicted now: ${fmtTime(plan.pred)}`:'Prediction after your first 2+ mile runs'],
   [`${done.toFixed(1)} / ${wk.mi}`,'Miles run this week / planned total',wk.ph+' phase'],
-  [nut.tw?nut.tw.toFixed(1):'–','Trend weight (lb)',nut.ar!=null?`${nut.ar>=0?'−':'+'}${Math.abs(nut.ar).toFixed(2)} lb/week`:'Check in weekly'],
+  [nut.tw?nut.tw.toFixed(1):'–','Trend weight (lb)'+(gw?` · goal ${gw}`:''),(nut.ar!=null?`${nut.ar>=0?'−':'+'}${Math.abs(nut.ar).toFixed(2)} lb/week`:'Weigh in weekly')+(gw&&nut.tw?(nut.tw<=gw?' · goal reached ✓':` · ${(nut.tw-gw).toFixed(1)} lb to go`):'')],
   [`${plan.rd.score}`,'Readiness / 100',plan.rd.label]];
  $('figs').innerHTML=f.map(([v,l,d])=>`<div class="fig"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div><div class="d">${esc(d)}</div></div>`).join('');
 }
@@ -703,9 +725,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(
 $('fSetup').onsubmit=e=>{e.preventDefault();
  const rd=+$('pRd').value||null,rs=rd?parseTime($('pRt').value):null;
  if(rd&&rs&&!raceOk({raceM:rd,raceS:rs})){toast('That race time looks off. Use h:mm:ss, like 2:05:00 for a half.');$('pRt').focus();return}
- const p={dist:'half',age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
+ const gS=parseTime($('pGoalT').value)||null;
+ if(gS&&!raceOk({raceM:RD().m,raceS:gS})){toast('That goal time looks off. Use h:mm:ss, like 2:29:00.');$('pGoalT').focus();return}
+ const p={dist:'half',goalS:gS,age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
  st.profile=p;save(()=>put('profile',null,p),'Plan built.')};
-$('bEdit').onclick=()=>{const p=st.profile;$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
+$('bEdit').onclick=()=>{const p=st.profile;$('pGoalT').value=p.goalS?fmtTime(p.goalS):'';$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
  $('setup').classList.remove('hide');$('main').classList.add('hide');$('today').scrollIntoView({behavior:'smooth'})};
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(st,null,1));toast('Copied your data')}catch(e){toast('Copy was blocked by the browser')}};
 
@@ -714,7 +738,7 @@ let sample=null;
 function summary(){
  const wk=plan.weeks[0];
  return JSON.stringify({today:ymd(TODAY),race:RD().name+' 2027-04-18 ('+RD().race+' mi)',daysLeft:daysBetween(TODAY,RACE),profile:{...st.profile,created:undefined},
-  readiness:plan.rd,fitness:{vdot:plan.vd,source:plan.vsrc,predicted:plan.pred?fmtTime(plan.pred):null},
+  goals:{finishTime:plan.gS?fmtTime(plan.gS):null,goalPacePerMile:plan.gS?fmtPace(plan.gS/RD().mi):null,weightLb:+st.profile.goal||null},readiness:plan.rd,fitness:{vdot:plan.vd,source:plan.vsrc,predicted:plan.pred?fmtTime(plan.pred):null},
   thisWeek:{phase:wk.ph,miles:wk.mi,sessions:wk.ses.map(s=>({day:WD[s.d]+' '+s.day,title:s.title,miles:s.mi,detail:s.det,strength:s.str?.[0]}))},
   whyPlanChanged:plan.adj,last6Weeks:weekly(RUNS,6,TODAY).map(w=>({week:ymd(w.week),miles:+w.miles.toFixed(1),runs:w.runs,long:+w.long.toFixed(1),planned:st.plans[ymd(w.week)]?.miles??null})),
   recentRuns:[...RUNS].sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(r=>({date:r.date,miles:r.miles,time:fmtTime(r.sec),pace:fmtPace(r.sec/r.miles),hr:r.hr,note:r.note,source:r.src||'manual'})),
@@ -725,7 +749,7 @@ function summary(){
 async function ask(q){
  if(!sample){$('aOut').textContent='The coach is not available in this view.';return}
  $('aBtn').disabled=true;$('aOut').textContent='Thinking…';
- const prompt=`You are an experienced, encouraging running and nutrition coach. The runner is training for the ${RD().name} (${RD().race} miles, Apr 18, 2027) and wants to lose weight safely. Here is their current data and the plan this app generated (JSON):\n${summary()}\n\nQuestion: ${q}\n\nAnswer in plain text, no markdown headings, under 200 words. Be specific to their numbers. If they mention pain that changes their stride, chest pain, dizziness or illness, tell them to stop and see a doctor. Do not contradict the safety limits in the plan.`;
+ const prompt=`You are an experienced, encouraging running and nutrition coach. The runner is training for the ${RD().name} (${RD().race} miles, Apr 18, 2027) and wants to lose weight safely. Here is their current data and the plan this app generated (JSON):\n${summary()}\n\nQuestion: ${q}\n\nTheir two goals are in goals: finish under the goal time and get under the goal weight; tie advice to both. Answer in plain text, no markdown headings, under 200 words. Be specific to their numbers. If they mention pain that changes their stride, chest pain, dizziness or illness, tell them to stop and see a doctor. Do not contradict the safety limits in the plan.`;
  try{const r=await sample(prompt,{onText:({text})=>{$('aOut').textContent=text},cache:false});$('aOut').textContent=r.text}
  catch(e){$('aOut').textContent=e?.code==='rate_limited'?'You have hit your Claude usage limit for now. Try again later.':e?.code==='not_granted'?'Allow the coach in the prompt to use it.':'The coach could not answer right now.'}
  finally{$('aBtn').disabled=false}
