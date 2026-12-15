@@ -308,7 +308,7 @@ def readiness(days: list[dict]) -> dict:
     if not wsum:
         return {"score": None, "level": "unknown", "date": today["d"], "factors": factors}
     score = round(total / wsum)
-    level = "ready" if score >= 70 else ("moderate" if score >= 50 else "low")
+    level = "ready" if score >= 65 else ("moderate" if score >= 45 else "low")
     return {"score": score, "level": level, "date": today["d"], "factors": factors}
 
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marathon coach</title>
-<meta name="claude:search" content="A personal training coach for the Jersey City Half Marathon or Marathon on April 18, 2027. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
+<meta name="claude:search" content="A personal training coach for the Jersey City Half Marathon or Marathon on April 18, 2027. Syncs Garmin runs and recovery data (HRV, sleep, resting heart rate, Body Battery) for post-run reports and a recovery score. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -93,6 +93,28 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;z-index:9}
 .del{border:0;color:var(--mut);padding:4px 8px;min-height:36px;font-size:14px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.gtop{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.gwarn{border-left:4px solid var(--warn);background:var(--soft);padding:10px 14px;border-radius:8px;font-size:15px}
+.gscore{display:flex;align-items:baseline;gap:12px;margin:6px 0 4px}
+.gscore b{font-family:"Barlow Condensed";font-weight:800;font-size:64px;line-height:1}
+.lvl{font-weight:600;font-size:15px;padding:2px 10px;border-radius:20px;border:1.5px solid currentColor}
+.lvl.ok{color:var(--ok)}.lvl.mid{color:var(--warn)}.lvl.low{color:var(--acc)}
+.facs,.tips{padding-left:18px;margin:8px 0 0;font-size:15px}.facs li,.tips li{margin-bottom:6px}
+.facs .s{font-variant-numeric:tabular-nums;color:var(--mut)}
+.nx b{font-family:"Barlow Condensed";font-size:26px;color:var(--acc);display:block;line-height:1.1}
+.gstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:12px 16px;margin:10px 0 16px}
+.gstats .v{font-family:"Barlow Condensed";font-weight:800;font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+.gstats .l{font-size:13px;color:var(--mut)}
+.zbar{display:flex;gap:2px;height:18px;margin:6px 0}
+.zbar i{display:block;height:100%;border-radius:4px;min-width:2px}
+.z1{background:light-dark(#cfe3e8,#1c4352)}.z2{background:light-dark(#9cc7d2,#2a6378)}.z3{background:light-dark(#5fa3b5,#3f89a2)}.z4{background:light-dark(#2f7f98,#7cb9cc)}.z5{background:light-dark(#0e3a4a,#c4e1ea)}
+.zleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.zleg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.sparks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.sp .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.sp .h b{font-family:"Barlow Condensed";font-size:24px;font-variant-numeric:tabular-nums}
+.sp svg{display:block;width:100%;height:76px;touch-action:pan-y}
+.spl{stroke:light-dark(#0e3a4a,#7cb9cc)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -147,6 +169,26 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
    </div>
   </div>
   <p class="note" id="status" style="margin-top:14px">Loading your data…</p>
+ </div>
+</section>
+
+<section class="band hide" id="garmin" aria-labelledby="gH">
+ <div class="wrap">
+  <div class="gtop"><h2 id="gH" style="margin:0">Garmin: recovery and last run</h2><span class="note" id="gSync"></span></div>
+  <p class="gwarn hide" id="gStale"></p>
+  <div class="cols">
+   <div class="panel"><h3>Recovery today</h3><div class="gscore"><b id="gScore">–</b><span class="lvl" id="gLevel"></span></div><p class="note" id="gScoreNote"></p><ul class="facs" id="gFac"></ul></div>
+   <div class="panel"><h3>Your next run</h3><p class="nx" id="gNext"></p><ul class="tips" id="gAdj"></ul></div>
+  </div>
+  <div class="panel" style="margin-top:24px">
+   <h3 id="gRunT">Last run</h3>
+   <div class="gstats" id="gStats"></div>
+   <div id="gZones"></div>
+   <ul class="tips" id="gNotes"></ul>
+   <div class="scroll" style="margin-top:10px"><table class="stack" id="gSplits"></table></div>
+  </div>
+  <h3 style="margin:28px 0 10px">Last 4 weeks</h3>
+  <div class="sparks" id="gSparks"></div>
  </div>
 </section>
 
@@ -254,9 +296,8 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
   <h2>Garmin and settings</h2>
   <div class="cols">
    <div>
-    <h3>Connect Garmin</h3>
-    <p>Right now you log runs by hand. To pull runs, sleep, HRV and weight automatically, start the athletedata trial and link Garmin there, then ask Claude to connect this page to it.</p>
-    <p><a href="https://www.athletedata.health/mcp">athletedata.health/mcp</a> <span class="tag">third-party, paid after 7-day trial</span></p>
+    <h3>Garmin</h3>
+    <p id="gConn">Connected through Garmin's official Personal API (read-only). Each morning a sync in your Claude cloud session pulls your runs, sleep, HRV, resting heart rate, Body Battery, stress and VO2 max, and saves a summary here that only you can read. You can still log runs by hand, and duplicates are skipped.</p>
    </div>
    <div>
     <h3>Profile and data</h3>
@@ -298,7 +339,15 @@ let TODAY=new Date();
 
 // ---------- state & storage ----------
 let st={profile:null,runs:[],checkins:[],plans:{}};
-let store=null, uid=null, plan=null, nut=null;
+let store=null, uid=null, plan=null, nut=null, G=null, RUNS=[];
+// Garmin runs (synced) + hand-logged runs; a hand-logged run on the same day and distance as a Garmin run is skipped.
+function mergeRuns(){
+ const g=(Array.isArray(G?.runs)?G.runs:[]).filter(r=>+r.mi>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)).map(r=>({id:'g'+r.id,date:r.date,miles:+r.mi,sec:Math.round((+r.min||0)*60),hr:+r.hr||null,src:'garmin',g:r}));
+ const man=st.runs.filter(m=>!g.some(x=>x.date===m.date&&Math.abs(x.miles-m.miles)<=Math.max(.3,m.miles*.2)));
+ RUNS=[...man,...g];
+}
+const gDays=()=>Array.isArray(G?.days)?G.days:[];
+const gRest=()=>{const d=gDays().filter(x=>x.rhr7||x.rhr).at(-1);return d?(d.rhr7||d.rhr):null};
 const LS='mc-v1';
 const local={
  load(){try{return JSON.parse(localStorage.getItem(LS))||null}catch(e){return null}},
@@ -330,7 +379,7 @@ function weekly(runs,weeks,today){
  return out;
 }
 function acwr(runs,p,today){
- const maxHr=+p.maxHr||208-0.7*(+p.age||35),rest=+p.restHr||60;let a=0,c=0;
+ const maxHr=Math.max(+p.maxHr||208-0.7*(+p.age||35),+G?.maxHr||0),rest=+p.restHr||gRest()||60;let a=0,c=0;
  for(const r of runs){const age=daysBetween(pd(r.date),today);if(age<0||age>=28)continue;
   const min=(r.sec||0)/60;let L=min;if(r.hr&&maxHr>rest){const x=Math.max(0,Math.min(1,(r.hr-rest)/(maxHr-rest)));L=min*x*0.64*Math.exp(1.92*x)}
   c+=L;if(age<7)a+=L}
@@ -346,7 +395,7 @@ function estVdot(runs,p,today){
  if(fromRuns)return[+fromRuns.toFixed(1),`your best runs of the last 6 weeks (${vals.length})`];
  return[null,'no runs logged yet'];
 }
-function weightSeries(){const m={};if(st.profile?.weight&&st.profile?.created)m[st.profile.created]=+st.profile.weight;for(const c of st.checkins)if(c.weight)m[c.date]=+c.weight;return Object.entries(m).sort()}
+function weightSeries(){const m={};if(st.profile?.weight&&st.profile?.created)m[st.profile.created]=+st.profile.weight;for(const w of (Array.isArray(G?.weights)?G.weights:[]))if(w.lb>60&&w.d>=(st.profile?.created||'9999'))m[w.d]=+w.lb;for(const c of st.checkins)if(c.weight)m[c.date]=+c.weight;return Object.entries(m).sort()}
 function trend(series,a=.1){let t=null;return series.map(([d,w])=>{t=t==null?w:t+a*(w-t);return[d,w,+t.toFixed(2)]})}
 function rate(tr,days=21){
  if(tr.length<3)return null;const last=pd(tr.at(-1)[0]);
@@ -356,14 +405,15 @@ function rate(tr,days=21){
 }
 function readiness(today){
  let sc=75;const why=[];const rec=st.checkins.filter(c=>c.date>=ymd(addD(today,-3))).sort((a,b)=>a.date<b.date?-1:1);
- const c=rec.at(-1);
+ const c=rec.at(-1),g=G?.readiness,gOk=g&&typeof g.score==='number'&&/^\d{4}-\d\d-\d\d$/.test(g.date||'')&&daysBetween(pd(g.date),today)<=2;
+ if(gOk){sc=g.score;for(const f of (g.factors||[]))if(f.score<60)why.push(`${f.name}: ${f.note}`)}
  if(c){if(c.pain){sc=Math.min(sc,30);why.push('You reported pain'+(c.note?`: ${c.note}`:''))}
   if(+c.sore>=4){sc-=10;why.push('High muscle soreness')}
   if(+c.energy<=2){sc-=8;why.push('Low energy')}
   if(+c.sleep<=2){sc-=8;why.push('Poor sleep')}}
- else why.push('No check-in in the last 3 days');
+ else if(!gOk)why.push('No check-in or Garmin data in the last 3 days');
  sc=Math.max(0,Math.min(100,sc));
- return{score:sc,label:sc>=65?'Ready to train':sc>=45?'Keep it easy':'Recovery needed',why:why.length?why:['No warning signs']};
+ return{score:Math.round(sc),src:gOk?'garmin':'checkin',label:sc>=65?'Ready to train':sc>=45?'Keep it easy':'Recovery needed',why:why.length?why:['No warning signs']};
 }
 
 // ---------- planner ----------
@@ -411,7 +461,7 @@ function longRun(ph,mi,P,i,first){
 function buildPlan(today){
  const p=st.profile,thisWk=wkStart(today),raceWk=wkStart(RACE);const wks=[];
  for(let d=thisWk;d<=raceWk;d=addD(d,7))wks.push(d);const n=wks.length;const adj=[];
- const wk=weekly(st.runs,5,today),done=wk.slice(0,4),act=done.map(w=>w.miles);
+ const wk=weekly(RUNS,5,today),done=wk.slice(0,4),act=done.map(w=>w.miles);
  let base,lb;
  if(act.some(x=>x>0)){base=act.reduce((a,b)=>a+b,0)/4;lb=Math.max(...done.map(w=>w.long));adj.push(`Baseline from your log: ${base.toFixed(1)} mi/week over the last 4 weeks, longest run ${lb.toFixed(1)} mi.`)}
  else{base=+p.miles||10;lb=+p.long||4;adj.push(`No runs logged yet, so the plan starts from your stated ${base} mi/week and ${lb} mi long run.`)}
@@ -420,8 +470,8 @@ function buildPlan(today){
   if(r<.7){sm=Math.min(base,lastAct?lastAct*1.1:base*.8);adj.push(`Last week you ran ${lastAct.toFixed(1)} of ${prev.miles} planned miles (${Math.round(r*100)}%). Progression held: rebuilding from where you are.`)}
   else if(r>1.2)adj.push(`Last week you ran ${lastAct.toFixed(1)} mi against ${prev.miles} planned. Extra miles add injury risk faster than fitness; stay closer to plan.`);
   else{sm=Math.max(base,lastAct);adj.push(`Last week: ${lastAct.toFixed(1)} of ${prev.miles} mi (${Math.round(r*100)}%). On track, progressing.`)}}
- let lf=1;const A=acwr(st.runs,p,today);
- const firstRun=st.runs.length?st.runs.map(r=>r.date).sort()[0]:null,histOk=firstRun&&daysBetween(pd(firstRun),today)>=28;
+ let lf=1;const A=acwr(RUNS,p,today);
+ const firstRun=RUNS.length?RUNS.map(r=>r.date).sort()[0]:null,prior=RUNS.filter(r=>{const g=daysBetween(pd(r.date),today);return g>=7&&g<28}).length,histOk=firstRun&&daysBetween(pd(firstRun),today)>=28&&prior>=3;
  if(!histOk){}
  else if(A.ratio>1.5){lf=.8;adj.push(`Load spike: this week's training is ${A.ratio.toFixed(2)}x your 4-week average. Cut 20% with no hard sessions.`)}
  else if(A.ratio>1.3){lf=.92;adj.push(`Load creeping up (${A.ratio.toFixed(2)}x your average). This week held a little below plan.`)}
@@ -429,7 +479,7 @@ function buildPlan(today){
  let swap=rd.score<45||lf<=.8;
  if(pain){lf=Math.min(lf,.6);swap=true;adj.push('You flagged pain: recovery week. Run only if pain-free, or swap for bike or elliptical. If it lasts beyond 3-5 days or changes your stride, see a physio or sports doctor.')}
  else if(rd.score<45){lf=Math.min(lf,.85);adj.push(`Readiness ${rd.score}/100 (${rd.why.join('; ')}). Hard session swapped for easy running.`)}
- const[vd,vsrc]=estVdot(st.runs,p,today);const P=vd?paces(vd):null;const D=RD(),pred=vd?raceTime(vd,D.m):null;
+ const[vd,vsrc]=estVdot(RUNS,p,today);const P=vd?paces(vd):null;const D=RD(),pred=vd?raceTime(vd,D.m):null;
  const cv=curve(sm,lb,n,p),rpw=+p.rpw||4,lay=LAY[rpw]||LAY[4],first=p.first!==false;const weeks=[];
  wks.forEach((ws,i)=>{
   let[mi,lm]=cv[i];const ph=phase(i,n);
@@ -462,7 +512,7 @@ function nutrition(ph,longMi,today){
  const cap=w*.0075;let target={Base:Math.min(.75,cap),Build:Math.min(.6,cap),Peak:Math.min(.35,cap)}[ph]||0;
  if(goal&&w<=goal){target=0;msg.push(`You're at or below your goal of ${goal} lb: eating for maintenance and performance now.`)}
  const cals=st.checkins.slice(-6).map(c=>+c.cal).filter(Boolean);let cal=0;
- const runDay=weekly(st.runs,3,today).slice(0,2).reduce((s,x)=>s+x.miles,0)/14;
+ const runDay=weekly(RUNS,3,today).slice(0,2).reduce((s,x)=>s+x.miles,0)/14;
  if(cals.length&&ar!=null&&tr.length>=5){const intake=cals.reduce((a,b)=>a+b,0)/cals.length,real=intake+ar*3500/7;cal=Math.max(-400,Math.min(400,real-(maint+runDay*kpm)));msg.push(`From your logged intake (about ${Math.round(intake)} kcal/day) and weight trend, your real burn is about ${Math.round(real)} kcal/day; targets adjusted by ${cal>0?'+':''}${Math.round(cal)}.`)}
  else if(ar!=null&&tr.length>=5&&target>0){if(target-ar>.3){cal=-150;msg.push(`Trend loss ${ar.toFixed(2)} lb/week vs target ${target.toFixed(2)}: trimming about 150 kcal/day, mostly on rest days.`)}else if(ar>w*.01){cal=250;msg.push(`Losing ${ar.toFixed(2)} lb/week is too fast for race training (muscle loss and injury risk). Adding about 250 kcal/day.`)}else msg.push(`Losing ${ar.toFixed(2)} lb/week on trend: right on target.`)}
  maint+=cal;const def=target*3500/7,kgw=w*KG,prot=Math.round(kgw*(target>0?2:1.7));
@@ -477,7 +527,7 @@ function nutrition(ph,longMi,today){
 
 // ---------- render ----------
 function figs(){
- const wk=plan.weeks[0],done=weekly(st.runs,1,TODAY)[0].miles;
+ const wk=plan.weeks[0],done=weekly(RUNS,1,TODAY)[0].miles;
  const f=[[plan.pred?fmtTime(plan.pred):'–','Predicted '+(RD().short==='half'?'half':'marathon'),plan.vd?`VDOT ${plan.vd}`:'Log a run to estimate'],
   [`${done.toFixed(1)} / ${wk.mi}`,'Miles this week',wk.ph+' phase'],
   [nut.tw?nut.tw.toFixed(1):'–','Trend weight (lb)',nut.ar!=null?`${nut.ar>=0?'−':'+'}${Math.abs(nut.ar).toFixed(2)} lb/week`:'Check in weekly'],
@@ -491,7 +541,7 @@ function bib(){
  $('bibMi').innerHTML=s.mi?`${esc(s.mi)}<small>miles</small>`:'Rest';
  $('bibTtl').textContent=s.title;$('bibDet').textContent=s.det;
  const b=$('bibStr');if(s.str){b.classList.remove('hide');b.textContent=`${s.str[0]}: ${s.str[1]}`}else b.classList.add('hide');
- const ran={};for(const r of st.runs)ran[r.date]=(ran[r.date]||0)+r.miles;
+ const ran={};for(const r of RUNS)ran[r.date]=(ran[r.date]||0)+r.miles;
  $('weekStrip').innerHTML=wk.ses.map(x=>`<div class="day${x.day===t?' now':''}${ran[x.day]?' done':''}"><span class="k">${WD[x.d]}</span><b>${x.mi?esc(x.mi):'–'}</b><span class="k">${ran[x.day]?'✓ '+ran[x.day].toFixed(1):x.kind==='strength'?'gym':x.kind==='rest'?'rest':x.kind}</span></div>`).join('');
  $('why').innerHTML=plan.adj.map(a=>`<li>${esc(a)}</li>`).join('');
 }
@@ -502,8 +552,8 @@ function planView(){
  $('weeks').innerHTML=plan.weeks.map(w=>`<details class="wk"${w.i===0?' open':''}><summary>Week ${w.i+1} · ${sdate(w.start)} <span class="ph">${w.ph}</span> ${w.mi} mi · long ${w.lm}</summary><p class="note">${esc(w.ph==='Race'?RD().raceFocus:FOCUS[w.ph])}</p>${w.ses.map(s=>`<div class="ses"><span class="w">${WD[s.d]} ${sdate(s.day)}</span><span><b>${esc(s.title)}</b>${s.mi?' · '+s.mi+' mi':''}<br>${esc(s.det)}${s.str?`<br><span class="s">${esc(s.str[0])}: ${esc(s.str[1])}</span>`:''}</span></div>`).join('')}</details>`).join('');
 }
 function progress(){
- const fr=st.runs.length?wkStart(pd(st.runs.map(r=>r.date).sort()[0])):wkStart(TODAY),nW=Math.min(10,Math.max(1,Math.round((wkStart(TODAY)-fr)/6048e5)+1));
- const h=weekly(st.runs,nW,TODAY),max=Math.max(10,...h.map(x=>x.miles),...h.map(x=>st.plans[ymd(x.week)]?.miles||0));
+ const fr=RUNS.length?wkStart(pd(RUNS.map(r=>r.date).sort()[0])):wkStart(TODAY),nW=Math.min(10,Math.max(1,Math.round((wkStart(TODAY)-fr)/6048e5)+1));
+ const h=weekly(RUNS,nW,TODAY),max=Math.max(10,...h.map(x=>x.miles),...h.map(x=>st.plans[ymd(x.week)]?.miles||0));
  $('histBars').innerHTML=h.map(x=>{const pl=st.plans[ymd(x.week)]?.miles;return`<div class="bar"><span>${sdate(ymd(x.week))}</span><div class="t"><div class="f" style="width:${x.miles/max*100}%"></div>${pl?`<div class="p" style="left:calc(${pl/max*100}% - 2px)" title="planned ${pl} mi"></div>`:''}</div><span>${x.miles.toFixed(1)}${pl?' / '+pl:''}</span></div>`}).join('');
  drawW();
  $('fuelNote').textContent=`Target loss this phase: ${nut.target.toFixed(2)} lb/week. Rest-day maintenance about ${nut.maint} kcal.`;
@@ -529,25 +579,102 @@ function drawW(){
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
 }
 function logs(){
- const R=[...st.runs].sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
- $('runTbl').innerHTML=R.length?'<thead><tr><th>Date</th><th>Miles</th><th>Time</th><th>Pace</th><th>HR</th><th></th></tr></thead><tbody>'+R.map(r=>`<tr><td>${sdate(r.date)}</td><td class="n">${esc(r.miles)}</td><td class="n">${fmtTime(r.sec)}</td><td class="n">${fmtPace(r.sec/r.miles)}</td><td class="n">${esc(r.hr||'')}</td><td><button class="del" data-del="runs" data-k="${esc(r.id)}" aria-label="Delete run">Delete</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>No runs yet. Tap “Log a run” after your next one.</td></tr></tbody>';
+ const R=[...RUNS].sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
+ $('runTbl').innerHTML=R.length?'<thead><tr><th>Date</th><th>Miles</th><th>Time</th><th>Pace</th><th>HR</th><th></th></tr></thead><tbody>'+R.map(r=>`<tr><td>${sdate(r.date)}</td><td class="n">${esc(r.miles)}</td><td class="n">${fmtTime(r.sec)}</td><td class="n">${fmtPace(r.sec/r.miles)}</td><td class="n">${esc(r.hr||'')}</td><td>${r.src==='garmin'?'<span class="tag">Garmin</span>':`<button class="del" data-del="runs" data-k="${esc(r.id)}" aria-label="Delete run">Delete</button>`}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td>No runs yet. Tap “Log a run” after your next one.</td></tr></tbody>';
  const C=[...st.checkins].sort((a,b)=>a.date<b.date?1:-1).slice(0,20);
  $('chkTbl').innerHTML=C.length?'<thead><tr><th>Date</th><th>Weight</th><th>Energy</th><th>Sore</th><th>Pain</th><th></th></tr></thead><tbody>'+C.map(c=>`<tr><td>${sdate(c.date)}</td><td class="n">${esc(c.weight||'')}</td><td class="n">${esc(c.energy)}</td><td class="n">${esc(c.sore)}</td><td>${c.pain?'Yes'+(c.note?': '+esc(c.note):''):''}</td><td><button class="del" data-del="checkins" data-k="${esc(c.date)}" aria-label="Delete check-in">Delete</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>No check-ins yet.</td></tr></tbody>';
  const p=st.profile;$('profLine').textContent=`${RD().name} · Age ${p.age} · ${p.height} in · goal ${p.goal} lb · ${p.rpw} runs/week${p.first!==false?' · first time at this distance':''}`;
 }
 function render(){
- TODAY=new Date();$('raceName').textContent=RD().name;$('days').textContent=Math.max(0,daysBetween(TODAY,RACE));
- if(!st.profile){$('setup').classList.remove('hide');$('main').classList.add('hide');for(const s of['plan','progress','coach','history','settings'])$(s).classList.add('hide');return}
+ TODAY=new Date();mergeRuns();$('raceName').textContent=RD().name;$('days').textContent=Math.max(0,daysBetween(TODAY,RACE));
+ if(!st.profile){$('setup').classList.remove('hide');$('main').classList.add('hide');for(const s of['plan','progress','coach','history','settings','garmin'])$(s).classList.add('hide');return}
  $('setup').classList.add('hide');$('main').classList.remove('hide');for(const s of['plan','progress','coach','history','settings'])$(s).classList.remove('hide');
  if(daysBetween(TODAY,RACE)<0){$('status').textContent='Race day has passed. Congratulations!';return}
  plan=buildPlan(TODAY);nut=nutrition(plan.weeks[0].ph,plan.weeks[0].lm,TODAY);
- bib();figs();planView();progress();logs();
+ bib();figs();planView();progress();logs();garmin();
  freeze();
 }
 async function freeze(){
  const wk=plan.weeks[0];if(st.plans[wk.start]?.dist===RD().short||!loaded)return;
  st.plans[wk.start]={week:wk.start,miles:wk.mi,ph:wk.ph,dist:RD().short,at:Date.now()};
  try{await put('plans',wk.start,st.plans[wk.start])}catch(e){}
+}
+// ---------- Garmin view ----------
+const lastG=()=>{const r=Array.isArray(G?.runs)?G.runs:[];return r.length?r[r.length-1]:null};
+const nf=(v,d=0)=>typeof v==='number'&&isFinite(v)?v.toFixed(d):'–';
+const teName=s=>s?String(s).toLowerCase().replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'–';
+function nextRun(){
+ const t=ymd(TODAY),ranToday=RUNS.some(r=>r.date===t);
+ return plan.weeks.slice(0,2).flatMap(w=>w.ses).find(s=>s.mi>0&&(s.day>t||(s.day===t&&!ranToday)));
+}
+function nextAdvice(s){
+ const out=[],rd=plan.rd,lr=lastG(),hard=['quality','long','race'].includes(s?.kind);
+ if(rd.src==='garmin'){
+  if(rd.score<45)out.push(`Recovery is low (${rd.score}/100). ${hard?'The hard session is swapped for':'Keep it to'} an easy ${Math.min(s?.mi||3,3)} mi, or rest. Nothing should feel hard.`);
+  else if(rd.score<65)out.push(hard?`Recovery is moderate (${rd.score}/100). Do the session, but at the easy end of each pace range, and drop the last rep or mile if your heart rate climbs fast.`:`Recovery is moderate (${rd.score}/100). An easy run is fine. Keep it truly conversational.`);
+  else out.push(`Recovery is good (${rd.score}/100). Run it as planned.`);
+ }
+ if(lr){
+  const z=lr.zones||[],tot=z.reduce((a,b)=>a+(+b||0),0),hi=tot?((+z[3]||0)+(+z[4]||0))/tot:0;
+  if(hi>.4&&s&&s.kind!=='quality')out.push(`Your last run spent ${Math.round(hi*100)}% of the time in heart rate zones 4-5. This one is easy: watch the zone on your Garmin and stay in zone 2. Walk breaks (for example 4 min run, 1 min walk) are fine.`);
+  const cad=lr.cadRun||lr.cad;if(cad&&cad<160)out.push(`Cadence cue: about ${Math.round(Math.min(cad+8,170))} steps per minute with shorter, quicker steps. A metronome app helps.`);
+  if(typeof lr.driftPct==='number'&&lr.driftPct>8&&s?.kind==='long')out.push('Your heart rate drifted a lot on your last long effort. Start 15-20 s/mi slower and take water.');
+ }
+ const d=gDays().at(-1);if(d?.sleepH&&d.sleepH<6)out.push(`Short sleep (${d.sleepH.toFixed(1)} h). Skip strides today and aim for an early night.`);
+ return out;
+}
+function spark(el,label,key,unit,dec){
+ const days=gDays().slice(-28),pts=days.map((d,i)=>[i,typeof d[key]==='number'?d[key]:null]).filter(p=>p[1]!=null);
+ const box=document.createElement('div');box.className='sp';
+ const last=pts.at(-1);
+ box.innerHTML=`<div class="h"><span>${esc(label)}</span><span><b>${last?esc(nf(last[1],dec)):'–'}</b> ${esc(unit)}</span></div>`;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('role','img');
+ if(pts.length<2){box.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Not enough data yet.'}));el.append(box);return}
+ const W=300,H=76,pl=4,pr=4,pt=16,pb=6,vals=pts.map(p=>p[1]),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1,n=Math.max(days.length-1,1);
+ const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+ const X=i=>pl+i/n*(W-pl-pr),Y=v=>pt+(hi-v)/span*(H-pt-pb);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('preserveAspectRatio','none');
+ svg.setAttribute('aria-label',`${label}: latest ${nf(last[1],dec)} ${unit}, 4-week average ${nf(avg,dec)}`);
+ svg.innerHTML=`<line x1="${pl}" x2="${W-pr}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="var(--line)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`+
+  `<polyline class="spl" fill="none" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`+
+  `<line class="cx" y1="${pt-4}" y2="${H}" stroke="var(--mut)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>`;
+ box.append(svg);
+ const tip=document.createElement('div');tip.className='note';tip.textContent=`Dashed line: 4-week average ${nf(avg,dec)}`;box.append(tip);
+ const cx=svg.querySelector('.cx');
+ svg.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect(),i=Math.round((e.clientX-r.left)/r.width*n);
+  const p=pts.reduce((b,q)=>Math.abs(q[0]-i)<Math.abs(b[0]-i)?q:b,pts[0]);cx.setAttribute('x1',X(p[0]));cx.setAttribute('x2',X(p[0]));cx.setAttribute('visibility','visible');
+  tip.textContent=`${sdate(days[p[0]].d)}: ${nf(p[1],dec)} ${unit}`});
+ svg.addEventListener('pointerleave',()=>{cx.setAttribute('visibility','hidden');tip.textContent=`Dashed line: 4-week average ${nf(avg,dec)}`});
+ el.append(box);
+}
+function garmin(){
+ const sec=$('garmin');if(!G){sec.classList.add('hide');return}
+ sec.classList.remove('hide');
+ const synced=G.syncedAt?new Date(G.syncedAt):null;
+ $('gSync').textContent=synced&&!isNaN(synced)?'Synced '+synced.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
+ const r=G.readiness||{},lastD=r.date||gDays().at(-1)?.d,age=lastD?daysBetween(pd(lastD),TODAY):99;
+ const stale=$('gStale');
+ if(age>1){stale.classList.remove('hide');stale.textContent=`Your latest health data is from ${lastD?sdate(lastD):'a while ago'}. Open the Garmin Connect app on your phone so your watch syncs. The next daily sync picks it up.`}else stale.classList.add('hide');
+ $('gScore').textContent=typeof r.score==='number'?r.score:'–';
+ const lv=$('gLevel'),sc=r.score;lv.className='lvl '+(sc>=65?'ok':sc>=45?'mid':'low');lv.textContent=typeof sc!=='number'?'No data':sc>=65?'✓ Ready':sc>=45?'▲ Take it easier':'✕ Recover';
+ $('gScoreNote').textContent=lastD?`Night of ${sdate(lastD)}, compared with your own 4-week normal.`:'';
+ $('gFac').innerHTML=(r.factors||[]).map(f=>`<li><b>${esc(f.name)}</b> ${esc(f.note)}${f.base!=null&&f.name!=='Sleep'?` <span class="s">(${esc(nf(f.value))} vs your ${esc(nf(f.base))})</span>`:''}</li>`).join('');
+ const s=nextRun();
+ $('gNext').innerHTML=s?`<b>${esc(s.title)}${s.mi?' · '+esc(s.mi)+' mi':''}</b>${esc(WD[s.d])} ${esc(sdate(s.day))}. ${esc(s.det)}`:'No run scheduled in the next few days.';
+ $('gAdj').innerHTML=nextAdvice(s).map(a=>`<li>${esc(a)}</li>`).join('');
+ const lr=lastG();
+ if(lr){
+  $('gRunT').textContent=`Last run · ${sdate(lr.date)}${lr.start?' at '+lr.start:''}`;
+  const st_=[[nf(lr.mi,2),'miles'],[fmtTime((+lr.min||0)*60),'time'],[fmtPace(lr.pace),'pace /mi'],[nf(lr.hr),'avg HR'+(lr.maxHr?' (max '+nf(lr.maxHr)+')':'')],[nf(lr.cadRun||lr.cad),'cadence spm'],[nf(lr.stride),'stride cm'],[nf(lr.gct),'ground contact ms'],[nf(lr.vo,1),'vertical osc. cm'],[nf(lr.power),'power W'],[typeof lr.driftPct==='number'?nf(lr.driftPct,1)+'%':'–','HR drift'+(typeof lr.driftPct==='number'?'':' (runs of 20+ min)')],[teName(lr.te),'training effect'],[lr.bbDelta!=null?nf(lr.bbDelta):'–','Body Battery']];
+  $('gStats').innerHTML=st_.map(([v,l])=>`<div><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  const z=(lr.zones||[]).map(v=>+v||0),tot=z.reduce((a,b)=>a+b,0);
+  $('gZones').innerHTML=tot?`<div class="note">Time in heart rate zones</div><div class="zbar" role="img" aria-label="${esc(z.map((v,i)=>`zone ${i+1} ${v.toFixed(1)} min`).join(', '))}">${z.map((v,i)=>v?`<i class="z${i+1}" style="flex:${v}" title="Zone ${i+1}: ${v.toFixed(1)} min"></i>`:'').join('')}</div><div class="zleg">${z.map((v,i)=>`<span><i class="z${i+1}"></i>Z${i+1} ${v.toFixed(1)} min (${Math.round(v/tot*100)}%)</span>`).join('')}</div>`:'';
+  $('gNotes').innerHTML=(lr.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('')||'<li>Nothing to flag. Nice controlled run.</li>';
+  const sp=lr.splits||[];
+  $('gSplits').innerHTML=sp.length?'<thead><tr><th>Split</th><th>Distance</th><th>Pace /mi</th><th>Avg HR</th><th>Cadence</th></tr></thead><tbody>'+sp.map((x,i)=>`<tr><td>${i+1}</td><td class="n">${esc(nf(x.mi,2))} mi</td><td class="n">${esc(fmtPace(x.pace))}</td><td class="n">${esc(nf(x.hr))}</td><td class="n">${esc(nf(x.cad))}</td></tr>`).join('')+'</tbody>':'';
+ }else{$('gRunT').textContent='Last run';$('gStats').innerHTML='<p class="note">No runs in the last 4 months yet.</p>';$('gZones').innerHTML=$('gNotes').innerHTML=$('gSplits').innerHTML=''}
+ const sp=$('gSparks');sp.innerHTML='';
+ spark(sp,'HRV overnight','hrv','ms',0);spark(sp,'Resting heart rate','rhr','bpm',0);spark(sp,'Sleep','sleepH','h',1);spark(sp,'Body Battery at wake','bbWake','',0);
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)}
 
@@ -586,8 +713,9 @@ function summary(){
  return JSON.stringify({today:ymd(TODAY),race:RD().name+' 2027-04-18 ('+RD().race+' mi)',daysLeft:daysBetween(TODAY,RACE),profile:{...st.profile,created:undefined},
   readiness:plan.rd,fitness:{vdot:plan.vd,source:plan.vsrc,predicted:plan.pred?fmtTime(plan.pred):null},
   thisWeek:{phase:wk.ph,miles:wk.mi,sessions:wk.ses.map(s=>({day:WD[s.d]+' '+s.day,title:s.title,miles:s.mi,detail:s.det,strength:s.str?.[0]}))},
-  whyPlanChanged:plan.adj,last6Weeks:weekly(st.runs,6,TODAY).map(w=>({week:ymd(w.week),miles:+w.miles.toFixed(1),runs:w.runs,long:+w.long.toFixed(1),planned:st.plans[ymd(w.week)]?.miles??null})),
-  recentRuns:[...st.runs].sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(r=>({date:r.date,miles:r.miles,time:fmtTime(r.sec),pace:fmtPace(r.sec/r.miles),hr:r.hr,note:r.note})),
+  whyPlanChanged:plan.adj,last6Weeks:weekly(RUNS,6,TODAY).map(w=>({week:ymd(w.week),miles:+w.miles.toFixed(1),runs:w.runs,long:+w.long.toFixed(1),planned:st.plans[ymd(w.week)]?.miles??null})),
+  recentRuns:[...RUNS].sort((a,b)=>a.date<b.date?1:-1).slice(0,12).map(r=>({date:r.date,miles:r.miles,time:fmtTime(r.sec),pace:fmtPace(r.sec/r.miles),hr:r.hr,note:r.note,source:r.src||'manual'})),
+  garmin:G?{syncedAt:G.syncedAt,recovery:G.readiness,last7Days:gDays().slice(-7),lastRun:lastG()?{...lastG(),id:undefined}:null,vo2max:(G.vo2max||[]).at(-1)||null}:null,
   checkins:[...st.checkins].sort((a,b)=>a.date<b.date?1:-1).slice(0,8),
   weight:{trend:nut.tw,lbPerWeekLoss:nut.ar,target:nut.target,goal:nut.goal,projectedRaceDay:nut.proj},fuel:nut.rows});
 }
@@ -616,6 +744,7 @@ async function boot(){
    st.plans={};pl.docs.forEach(d=>{const x={...d.data()};st.plans[x.week||d.id]=x});
    loaded=!(pr.metadata?.fromCache||pl.metadata?.fromCache);
    $('status').textContent='Saved privately to your Claude account. Works on your phone and computer.';
+   try{db.doc('garmin/latest').onSnapshot(s=>{if(s.exists){const x=s.data();if(x&&x.source==='garmin-personal-api'){G=x;if(loaded||st.profile)render()}}},()=>{})}catch(e){}
   } else {
    const l=local.load();if(l)st=l;loaded=true;
    $('status').textContent='Saved on this device only (sign in to Claude to sync across devices).';
