@@ -55,7 +55,8 @@ def test_plan_spans_to_race_day_and_peaks_before_taper():
     assert [w.phase for w in p.weeks[-2:]] == ["Taper", "Race"]
     # longest run two weeks out, not back-to-back with another 12
     assert p.weeks[-3].long_run == 12 and p.weeks[-4].long_run < 12
-    assert max(w.miles for w in p.weeks) <= 31   # peak about 30 mi/week
+    assert max(w.miles for w in p.weeks[:-1]) <= 26   # peak about 25 mi/week
+    assert p.weeks[-1].miles - 13.1 <= 8          # race week: about 7 mi of easy running + the race
     # vs. the biggest week so far, growth is never more than ~10-15% (cutback weeks don't reset the base)
     miles = [w.miles for w in p.weeks[:-2]]
     for i in range(1, len(miles)):

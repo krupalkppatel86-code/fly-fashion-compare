@@ -227,7 +227,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 <section class="band" id="plan">
  <div class="wrap">
   <h2>Plan to race day</h2>
-  <div class="leg"><span><i style="background:var(--hud)"></i>Weekly miles</span><span><i style="background:var(--acc)"></i>Long run</span><span id="paceLine"></span></div>
+  <div class="leg"><span><i style="background:var(--hud)"></i>Total miles that week (all runs)</span><span><i style="background:var(--acc)"></i>Longest single run</span><span id="paceLine"></span></div>
   <div class="bars" id="planBars"></div>
   <div id="weeks" style="margin-top:18px"></div>
  </div>
@@ -315,7 +315,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 {
 const RACE=new Date(2027,3,18), MPM=1609.344, KG=0.45359237;
 const RC={
- half:{name:'Jersey City Half Marathon',short:'half',m:21097.5,mi:13.1094,race:13.1,long:[12,14],alt:9,cap:[30,40],tw:1,taper:[[.7,9,.7]],peakW:3,share:.5,step:[.5,1.5],raceAdd:.4,longMin:9,pace:'half-marathon pace',
+ half:{name:'Jersey City Half Marathon',short:'half',m:21097.5,mi:13.1094,race:13.1,long:[12,14],alt:9,cap:[25,40],tw:1,taper:[[.7,9,.7]],peakW:3,share:.5,step:[.5,1.5],raceAdd:.4,longMin:9,pace:'half-marathon pace',
   fuelRace:'30-60 g carbs per hour (a gel around miles 5 and 9)',raceFocus:'Rest, eat normal carb-rich meals the last 1-2 days (7-8 g per kg), lay out your kit.',carb:'For a half, carb-rich meals for 1-2 days before (7-8 g per kg) are enough; no big carb-load needed.'}};
 const RD=()=>RC.half; // this coach is for the half marathon only
 const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -438,7 +438,7 @@ const STR={
  Peak:['Strength, maintain (25 min)','2x6 moderate: split squat, single-leg RDL, hip thrust, calf raise; side plank 2x30s. Never the day before a long run or workout.'],
  Taper:['Mobility and light activation (15 min)','Bodyweight glute bridge, clamshell, calf raise 2x15, hip flexor and calf stretching.'],
  Race:['Mobility only (10 min)','Leg swings, ankle circles, easy stretching. No new soreness this week.']};
-const FOCUS={Base:'Aerobic base and strength foundation. Consistency beats intensity.',Build:'Threshold work and race-pace running arrive. The long run grows.',Peak:'Biggest weeks. Protect sleep and fueling; no aggressive dieting now.',Taper:'Volume drops, intensity stays. Eat at maintenance and trust the work.',Race:'Rest, carb-load the last 2-3 days (8-10 g per kg per day), lay out your kit.'};
+const FOCUS={Base:'Aerobic base and strength foundation. Consistency beats intensity.',Build:'Threshold work and race-pace running arrive. The long run grows.',Peak:'Biggest weeks. Protect sleep and fueling; no aggressive dieting now.',Taper:'Volume drops, intensity stays. Eat at maintenance and trust the work.',Race:'Race week: short easy runs, carb-rich meals the last 1-2 days, lay out your kit.'};
 function quality(ph,slot,mi,P,i){
  const E=P?rng(P,'Easy / long'):'conversational pace',M=P?rng(P,'Race pace'):'goal pace',T=P?rng(P,'Threshold (tempo)'):'comfortably hard',I=P?rng(P,'Interval (VO2max)'):'hard',R=P?rng(P,'Strides'):'fast and relaxed';
  if(slot==='Q2'){if(ph==='Base')return['Easy run with hills',`${mi} mi easy (${E}) with 6x45s uphill at strong effort, jog down.`];
@@ -492,7 +492,7 @@ function buildPlan(today){
    if(!role){ses.push({d,day,kind:str?'strength':'rest',title:str?'Strength, no running':'Rest day',mi:0,det:d===5||ph==='Race'?'Full rest. Legs up, hydrate, sleep.':'Optional 30-45 min easy bike, swim or brisk walk: calories burned with no pounding.',str});continue}
    if(role==='R'){ses.push({d,day,kind:'race',title:'Race day',mi:D.race,det:`7:00 AM, Newport. Goal ${pred?fmtTime(pred)+' ('+fmtPace(pred/D.mi)+'/mi)':'by feel'}. First 2 mi 5-10 s/mi slower than goal; ${D.fuelRace}.`});continue}
    if(role==='L'){const[t,x]=longRun(ph,lm,P,i,first);ses.push({d,day,kind:'long',title:t,mi:lm,det:x,str});continue}
-   let m=half(restMi*w[d]/tw);if(ph==='Race')m=d===5?2:Math.min(m,4);
+   let m=half(restMi*w[d]/tw);if(ph==='Race')m=d===5?1.5:Math.min(m,d===1?3:2.5); // race week: short and easy
    if(role.startsWith('Q')&&!(i===0&&swap)){const[t,x]=quality(ph,role,m,P,i);ses.push({d,day,kind:'quality',title:t,mi:m,det:x,str})}
    else ses.push({d,day,kind:'easy',title:'Easy run',mi:m,det:`${m} mi at ${P?rng(P,'Easy / long'):'conversational pace'}. You should be able to talk in full sentences.`,str});
   }
@@ -528,7 +528,7 @@ function nutrition(ph,longMi,today){
 function figs(){
  const wk=plan.weeks[0],done=weekly(RUNS,1,TODAY)[0].miles;
  const f=[[plan.pred?fmtTime(plan.pred):'–','Predicted '+(RD().short==='half'?'half':'marathon'),plan.vd?`VDOT ${plan.vd}`:'Log a run to estimate'],
-  [`${done.toFixed(1)} / ${wk.mi}`,'Miles this week',wk.ph+' phase'],
+  [`${done.toFixed(1)} / ${wk.mi}`,'Miles run this week / planned total',wk.ph+' phase'],
   [nut.tw?nut.tw.toFixed(1):'–','Trend weight (lb)',nut.ar!=null?`${nut.ar>=0?'−':'+'}${Math.abs(nut.ar).toFixed(2)} lb/week`:'Check in weekly'],
   [`${plan.rd.score}`,'Readiness / 100',plan.rd.label]];
  $('figs').innerHTML=f.map(([v,l,d])=>`<div class="fig"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div><div class="d">${esc(d)}</div></div>`).join('');
@@ -544,11 +544,14 @@ function bib(){
  $('weekStrip').innerHTML=wk.ses.map(x=>`<div class="day${x.day===t?' now':''}${ran[x.day]?' done':''}"><span class="k">${WD[x.d]}</span><b>${x.mi?esc(x.mi):'–'}</b><span class="k">${ran[x.day]?'✓ '+ran[x.day].toFixed(1):x.kind==='strength'?'gym':x.kind==='rest'?'rest':x.kind}</span></div>`).join('');
  $('why').innerHTML=plan.adj.map(a=>`<li>${esc(a)}</li>`).join('');
 }
+const runMi=w=>+(w.ph==='Race'?w.mi-RD().race:w.mi).toFixed(1);
+const nRuns=w=>w.ses.filter(s=>s.mi>0&&s.kind!=='race').length;
+const wkLabel=w=>w.ph==='Race'?`${runMi(w)} mi of easy running + the ${RD().race} mi race`:`${w.mi} mi total over ${nRuns(w)} runs · longest run ${w.lm} mi`;
 function planView(){
- const max=Math.max(...plan.weeks.map(w=>w.mi));
- $('planBars').innerHTML=plan.weeks.map(w=>`<div class="bar${w.i===0?' cur':''}"><span>${sdate(w.start)}</span><div class="t"><div class="f" style="width:${w.mi/max*100}%"></div><div class="f long" style="width:${w.lm/max*100}%"></div></div><span>${w.mi} mi</span></div>`).join('');
- $('paceLine').textContent=plan.weeks.length+' weeks · peak '+max+' mi';
- $('weeks').innerHTML=plan.weeks.map(w=>`<details class="wk"${w.i===0?' open':''}><summary>Week ${w.i+1} · ${sdate(w.start)} <span class="ph">${w.ph}</span> ${w.mi} mi · long ${w.lm}</summary><p class="note">${esc(w.ph==='Race'?RD().raceFocus:FOCUS[w.ph])}</p>${w.ses.map(s=>`<div class="ses"><span class="w">${WD[s.d]} ${sdate(s.day)}</span><span><b>${esc(s.title)}</b>${s.mi?' · '+s.mi+' mi':''}<br>${esc(s.det)}${s.str?`<br><span class="s">${esc(s.str[0])}: ${esc(s.str[1])}</span>`:''}</span></div>`).join('')}</details>`).join('');
+ const max=Math.max(...plan.weeks.map(w=>w.mi)),pk=Math.max(...plan.weeks.filter(w=>w.ph!=='Race').map(w=>w.mi)),lg=Math.max(...plan.weeks.filter(w=>w.ph!=='Race').map(w=>w.lm));
+ $('planBars').innerHTML=plan.weeks.map(w=>`<div class="bar${w.i===0?' cur':''}"><span>${sdate(w.start)}</span><div class="t"><div class="f" style="width:${w.mi/max*100}%"></div><div class="f long" style="width:${w.lm/max*100}%"></div></div><span>${w.ph==='Race'?'race':w.mi+' mi'}</span></div>`).join('');
+ $('paceLine').textContent=`${plan.weeks.length} weeks · biggest week ${pk} mi total · longest run ${lg} mi · race ${RD().race} mi`;
+ $('weeks').innerHTML=plan.weeks.map(w=>`<details class="wk"${w.i===0?' open':''}><summary>Week ${w.i+1} · ${sdate(w.start)} <span class="ph">${w.ph}</span> ${esc(wkLabel(w))}</summary><p class="note">${esc(w.ph==='Race'?RD().raceFocus:FOCUS[w.ph])}</p>${w.ses.map(s=>`<div class="ses"><span class="w">${WD[s.d]} ${sdate(s.day)}</span><span><b>${esc(s.title)}</b>${s.mi?' · '+s.mi+' mi':''}<br>${esc(s.det)}${s.str?`<br><span class="s">${esc(s.str[0])}: ${esc(s.str[1])}</span>`:''}</span></div>`).join('')}</details>`).join('');
 }
 function progress(){
  const fr=RUNS.length?wkStart(pd(RUNS.map(r=>r.date).sort()[0])):wkStart(TODAY),nW=Math.min(10,Math.max(1,Math.round((wkStart(TODAY)-fr)/6048e5)+1));

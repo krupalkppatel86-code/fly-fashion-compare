@@ -132,11 +132,11 @@ def _first(profile: dict[str, Any]) -> bool:
 def _volume_curve(start_miles: float, start_long: float, n: int, profile: dict[str, Any]) -> list[tuple[float, float]]:
     """(weekly miles, long run) per week from now to race week, for a half marathon.
 
-    First half: peak about 30 mi/week with long runs up to 12 mi. Experienced:
+    First half: peak about 25 mi/week with long runs up to 12 mi. Experienced:
     up to 40 mi/week and 14 mi. The long run grows 0.5-1.5 mi a week, every 4th
     week is a cutback, and the longest run lands 2 weeks before race day."""
     first = _first(profile)
-    cap = float(profile.get("max_weekly_miles") or (30 if first else 40))
+    cap = float(profile.get("max_weekly_miles") or (25 if first else 40))
     long_cap = 12.0 if first else 14.0
     out: list[tuple[float, float]] = []
     m, L = max(start_miles, 8.0), max(start_long, 4.0)
@@ -346,7 +346,7 @@ def build_plan(
                 continue
             m = _round_half(rest_miles * weights[wd] / tot_w)
             if ph == "Race":
-                m = 2.0 if wd == 5 else min(m, 4.0)
+                m = 1.5 if wd == 5 else min(m, 3.0 if wd == 1 else 2.5)  # race week: short and easy
             if role.startswith("Q") and not (i == 0 and swap_quality):
                 title, detail = _quality(ph, role, m, paces, i)
                 week.sessions.append(Session(day.isoformat(), WEEKDAYS[wd], "quality", title, m, detail, strength))

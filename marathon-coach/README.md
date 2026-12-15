@@ -97,7 +97,7 @@ computed here.
 Plan structure: **Base → Build → Peak (3 weeks) → Taper (1 week) → Race week**, for the half marathon (13.1 mi).
 - Long runs are on Sundays because race day is a Sunday.
 - Every 4th week is a cutback week.
-- Weekly mileage peaks around **30 mi** (40 if it is not your first half). Long runs peak at **12 miles** (14 for experienced runners) two weeks before the race, alternating with ~9-mile weeks.
+- Weekly mileage (all runs added up) peaks around **25 mi** (40 if it is not your first half). Race week is about 7 mi of easy running plus the race. Long runs peak at **12 miles** (14 for experienced runners) two weeks before the race, alternating with ~9-mile weeks.
 - Strength training happens 2× a week in base/build, then tapers to mobility work.
 
 **Weight plan:** lose about 0.5–0.75 lb a week in base and build, less in peak, and
