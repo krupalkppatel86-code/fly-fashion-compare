@@ -52,13 +52,13 @@ def coach_report(s: CoachState, today: date | None = None) -> str:
     wk = p.current_week()
     weeks = an.weekly_miles(s.activities, 6, today)
     lines = [
-        f"# Marathon coach report — {today:%a %b %d, %Y}",
+        f"# Half marathon coach report — {today:%a %b %d, %Y}",
         f"**{config.RACE_NAME}: {config.RACE_DATE:%B %d, %Y}** — {(config.RACE_DATE - today).days} days / "
         f"{len(p.weeks)} training weeks left.",
         "",
         "## Status",
         f"- Readiness: **{p.readiness.score}/100 — {p.readiness.label}** ({'; '.join(p.readiness.reasons)})",
-        f"- Fitness: VDOT {p.vdot or '–'} ({p.vdot_source}); predicted marathon **{config.fmt_time(p.predicted_marathon_s)}**",
+        f"- Fitness: VDOT {p.vdot or '–'} ({p.vdot_source}); predicted half marathon **{config.fmt_time(p.predicted_race_s)}**",
         f"- Weight trend: {n.trend_weight or '–'} lb, "
         f"{'losing %.2f lb/wk' % n.actual_rate if n.actual_rate is not None else 'not enough data'}; "
         f"target {n.target_rate} lb/wk; goal {n.goal_weight or '–'} lb; projected race weight {n.projected_race_weight or '–'} lb",

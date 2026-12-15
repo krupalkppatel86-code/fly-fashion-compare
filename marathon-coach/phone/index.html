@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Marathon coach</title>
-<meta name="claude:search" content="A personal training coach for the Jersey City Half Marathon or Marathon on April 18, 2027. Syncs Garmin runs and recovery data (HRV, sleep, resting heart rate, Body Battery) for post-run reports and a recovery score. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
+<title>Half marathon coach</title>
+<meta name="claude:search" content="A personal training coach for the Jersey City Half Marathon (13.1 mi) on April 18, 2027. Syncs Garmin runs and recovery data (HRV, sleep, resting heart rate, Body Battery) for post-run reports and a recovery score. Log runs and weekly check-ins (weight, soreness, energy, pain) and get an adaptive running, strength and fuel plan with paces, weekly mileage bars, a weight trend chart and an ask-the-coach box. Styled like a race bib on a deep river-teal ground. Also known as a running plan tracker, training log or marathon training app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -130,7 +130,6 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
     <div class="lab"><span>Let's build your plan</span><span>Step 1 of 1</span></div>
     <p class="det" style="margin:14px 0">Answer a few questions. Your plan then adapts every time you log a run or check in.</p>
     <form id="fSetup">
-     <label>Race<select id="pDist"><option value="half" selected>Half marathon (13.1 mi)</option><option value="full">Full marathon (26.2 mi)</option></select></label>
      <label>Age<input id="pAge" type="number" inputmode="numeric" min="16" max="90" required></label>
      <label>Sex (for calorie math)<select id="pSex"><option value="male">Male</option><option value="female">Female</option></select></label>
      <label>Height (inches)<input id="pHt" type="number" step="0.5" min="48" max="90" placeholder="68 = 5'8&quot;" required></label>
@@ -140,9 +139,9 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
      <label>Longest run last month (mi)<input id="pLong" type="number" step="0.5" min="0" max="30" value="5" required></label>
      <label>Runs per week<select id="pRpw"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
      <label>Recent race (optional)<select id="pRd"><option value="">None</option><option value="5000">5K</option><option value="10000">10K</option><option value="21097.5">Half marathon</option><option value="42195">Marathon</option></select></label>
-     <label>Race time (h:mm:ss or mm:ss)<input id="pRt" placeholder="52:30" inputmode="numeric"></label>
+     <label>Race time (h:mm:ss, e.g. 2:05:00)<input id="pRt" placeholder="2:05:00" inputmode="numeric"></label>
      <label>Max weekly miles (blank = auto)<input id="pMax" type="number" step="1" min="15" max="100"></label>
-     <label class="chk full"><input id="pFirst" type="checkbox" checked> This is my first race at this distance</label>
+     <label class="chk full"><input id="pFirst" type="checkbox" checked> This is my first half marathon</label>
      <div class="full"><button class="pri" type="submit">Build my plan</button></div>
     </form>
    </div>
@@ -317,10 +316,8 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 const RACE=new Date(2027,3,18), MPM=1609.344, KG=0.45359237;
 const RC={
  half:{name:'Jersey City Half Marathon',short:'half',m:21097.5,mi:13.1094,race:13.1,long:[12,14],alt:9,cap:[30,40],tw:1,taper:[[.7,9,.7]],peakW:3,share:.5,step:[.5,1.5],raceAdd:.4,longMin:9,pace:'half-marathon pace',
-  fuelRace:'30-60 g carbs per hour (a gel around miles 5 and 9)',raceFocus:'Rest, eat normal carb-rich meals the last 1-2 days (7-8 g per kg), lay out your kit.',carb:'For a half, carb-rich meals for 1-2 days before (7-8 g per kg) are enough; no big carb-load needed.'},
- full:{name:'Jersey City Marathon',short:'marathon',m:42195,mi:26.2188,race:26.2,long:[20,20],alt:15,cap:[42,55],tw:2,taper:[[.75,13,.65],[.55,10,.5]],peakW:4,share:.55,step:[1,2],raceAdd:.35,longMin:12,pace:'marathon pace',
-  fuelRace:'60-90 g carbs per hour; drink to thirst',raceFocus:'Rest, carb-load the last 2-3 days (8-10 g per kg per day), lay out your kit.',carb:'Carb-load 8-10 g per kg for the 2-3 days before the race.'}};
-const RD=()=>RC[st.profile?.dist==='full'?'full':'half'];
+  fuelRace:'30-60 g carbs per hour (a gel around miles 5 and 9)',raceFocus:'Rest, eat normal carb-rich meals the last 1-2 days (7-8 g per kg), lay out your kit.',carb:'For a half, carb-rich meals for 1-2 days before (7-8 g per kg) are enough; no big carb-load needed.'}};
+const RD=()=>RC.half; // this coach is for the half marathon only
 const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -385,11 +382,12 @@ function acwr(runs,p,today){
   c+=L;if(age<7)a+=L}
  const cw=c/4;return{ratio:cw>0?a/cw:0,a,cw};
 }
+const raceOk=p=>!!(p.raceM&&p.raceS)&&(v=>v>=15&&v<=85)(vdotOf(p.raceM,p.raceS));
 function estVdot(runs,p,today){
  const cut=ymd(addD(today,-42));
  const vals=runs.filter(r=>r.date>=cut&&r.miles>=2&&r.sec).map(r=>vdotOf(r.miles*MPM,r.sec)).sort((a,b)=>b-a).slice(0,3);
  const fromRuns=vals.length?vals.sort((a,b)=>a-b)[Math.floor(vals.length/2)]*1.05:null;
- const fromRace=p.raceM&&p.raceS?vdotOf(p.raceM,p.raceS):null;
+ const fromRace=raceOk(p)?vdotOf(p.raceM,p.raceS):null;
  if(fromRace&&fromRuns)return fromRuns>fromRace?[+fromRuns.toFixed(1),'your recent runs']:[+fromRace.toFixed(1),'the race result you entered'];
  if(fromRace)return[+fromRace.toFixed(1),'the race result you entered'];
  if(fromRuns)return[+fromRuns.toFixed(1),`your best runs of the last 6 weeks (${vals.length})`];
@@ -479,6 +477,7 @@ function buildPlan(today){
  let swap=rd.score<45||lf<=.8;
  if(pain){lf=Math.min(lf,.6);swap=true;adj.push('You flagged pain: recovery week. Run only if pain-free, or swap for bike or elliptical. If it lasts beyond 3-5 days or changes your stride, see a physio or sports doctor.')}
  else if(rd.score<45){lf=Math.min(lf,.85);adj.push(`Readiness ${rd.score}/100 (${rd.why.join('; ')}). Hard session swapped for easy running.`)}
+ if(p.raceM&&p.raceS&&!raceOk(p))adj.push(`The race time in your profile (${fmtTime(p.raceS)}) isn't realistic for that distance, so it's ignored. Tap “Edit profile” and enter it as h:mm:ss, like 2:05:00.`);
  const[vd,vsrc]=estVdot(RUNS,p,today);const P=vd?paces(vd):null;const D=RD(),pred=vd?raceTime(vd,D.m):null;
  const cv=curve(sm,lb,n,p),rpw=+p.rpw||4,lay=LAY[rpw]||LAY[4],first=p.first!==false;const weeks=[];
  wks.forEach((ws,i)=>{
@@ -700,9 +699,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(
  save(()=>del(kind,k),'Deleted.')});
 $('fSetup').onsubmit=e=>{e.preventDefault();
  const rd=+$('pRd').value||null,rs=rd?parseTime($('pRt').value):null;
- const p={dist:$('pDist').value,age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
+ if(rd&&rs&&!raceOk({raceM:rd,raceS:rs})){toast('That race time looks off. Use h:mm:ss, like 2:05:00 for a half.');$('pRt').focus();return}
+ const p={dist:'half',age:+$('pAge').value,sex:$('pSex').value,height:+$('pHt').value,weight:+$('pWt').value,goal:+$('pGoal').value,miles:+$('pMi').value,long:+$('pLong').value,rpw:+$('pRpw').value,raceM:rs?rd:null,raceS:rs||null,maxMiles:+$('pMax').value||null,first:$('pFirst').checked,created:st.profile?.created||ymd(new Date())};
  st.profile=p;save(()=>put('profile',null,p),'Plan built.')};
-$('bEdit').onclick=()=>{const p=st.profile;$('pDist').value=p.dist==='full'?'full':'half';$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
+$('bEdit').onclick=()=>{const p=st.profile;$('pAge').value=p.age;$('pSex').value=p.sex;$('pHt').value=p.height;$('pWt').value=p.weight;$('pGoal').value=p.goal;$('pMi').value=p.miles;$('pLong').value=p.long;$('pRpw').value=p.rpw;$('pRd').value=p.raceM||'';$('pRt').value=p.raceS?fmtTime(p.raceS):'';$('pMax').value=p.maxMiles||'';$('pFirst').checked=p.first!==false;
  $('setup').classList.remove('hide');$('main').classList.add('hide');$('today').scrollIntoView({behavior:'smooth'})};
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(st,null,1));toast('Copied your data')}catch(e){toast('Copy was blocked by the browser')}};
 

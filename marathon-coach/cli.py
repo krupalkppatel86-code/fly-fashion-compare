@@ -52,13 +52,13 @@ def cmd_setup(store: Store, _a) -> None:
         weekly_miles=ask("Miles per week lately (Garmin data will override)", float, p.get("weekly_miles", 12)),
         long_run_miles=ask("Longest run in the last month (mi)", float, p.get("long_run_miles", 5)),
         runs_per_week=ask("Runs per week you can commit to (3-6)", int, p.get("runs_per_week", 4)),
-        first_marathon=yes(ask("Is this your first marathon? (y/n)", str, "y" if p.get("first_marathon", True) else "n")),
+        first_marathon=yes(ask("Is this your first half marathon? (y/n)", str, "y" if p.get("first_marathon", True) else "n")),
     )
     race = ask("Recent race result for pace setting, e.g. '10k 52:30' (blank to skip)", str, "")
     if race:
         try:
             dist_s, t = race.split()
-            dist = {"5k": 5000, "10k": 10000, "half": 21097.5, "hm": 21097.5, "marathon": config.MARATHON_M}[dist_s.lower()]
+            dist = {"5k": 5000, "10k": 10000, "half": 21097.5, "hm": 21097.5, "marathon": config.FULL_MARATHON_M}[dist_s.lower()]
             parts = [int(x) for x in t.split(":")]
             secs = sum(v * 60 ** i for i, v in enumerate(reversed(parts)))
             vals.update(recent_race_m=dist, recent_race_time_s=secs)

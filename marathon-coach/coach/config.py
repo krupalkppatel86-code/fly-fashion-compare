@@ -6,10 +6,12 @@ import os
 from datetime import date
 from pathlib import Path
 
-RACE_NAME = "Jersey City Marathon"
+RACE_NAME = "Jersey City Half Marathon"
 RACE_DATE = date(2027, 4, 18)  # Sunday, 7:00 AM start at Newport
-MARATHON_MI = 26.2188
-MARATHON_M = 42195.0
+RACE_M = 21097.5          # half marathon
+RACE_MI = 13.1094
+RACE_LABEL_MI = 13.1
+FULL_MARATHON_M = 42195.0  # only used to read Garmin's race predictions
 
 M_PER_MI = 1609.344
 KG_PER_LB = 0.45359237

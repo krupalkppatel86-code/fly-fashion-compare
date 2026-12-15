@@ -1,4 +1,4 @@
-"""Marathon Coach dashboard.  Run:  streamlit run app.py"""
+"""Half Marathon Coach dashboard.  Run:  streamlit run app.py"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from coach import analytics as an
 from coach import config, garmin_sync, service
 from coach.storage import Store
 
-st.set_page_config(page_title="Marathon Coach", page_icon="🏃", layout="wide")
+st.set_page_config(page_title="Half Marathon Coach", page_icon="🏃", layout="wide")
 
 # Reference categorical palette (validated, fixed order): blue, orange, aqua.
 C1, C2, C3 = "#257de0", "#f47230", "#00b894"
@@ -105,7 +105,7 @@ def profile_form(p: dict, key: str) -> None:
         wm = c1.number_input("Recent miles / week", 0.0, 120.0, float(p.get("weekly_miles", 12.0)), 1.0)
         lr = c2.number_input("Longest run last month (mi)", 0.0, 30.0, float(p.get("long_run_miles", 5.0)), 0.5)
         rpw = c3.select_slider("Runs per week", [3, 4, 5, 6], int(p.get("runs_per_week", 4)))
-        first = c1.checkbox("This is my first marathon", bool(p.get("first_marathon", True)))
+        first = c1.checkbox("This is my first half marathon", bool(p.get("first_marathon", True)))
         maxw = c2.number_input("Max weekly miles you'd accept (0 = auto)", 0.0, 100.0,
                                float(p.get("max_weekly_miles") or 0.0), 1.0)
         maxhr = c3.number_input("Max HR (0 = estimate from age)", 0, 230, int(p.get("max_hr") or 0))
@@ -133,7 +133,7 @@ days_left = (config.RACE_DATE - today).days
 st.title(f"🏃 {config.RACE_NAME} — {days_left} days to go")
 k1, k2, k3, k4, k5 = st.columns(5)
 k1.metric("Readiness", f"{P.readiness.score}/100", P.readiness.label, delta_color="off", delta_arrow="off")
-k2.metric("Predicted marathon", config.fmt_time(P.predicted_marathon_s),
+k2.metric("Predicted half marathon", config.fmt_time(P.predicted_race_s),
           f"VDOT {P.vdot}" if P.vdot else None, delta_color="off", delta_arrow="off")
 wk_now = an.weekly_miles(S.activities, 1, today)[0]
 k3.metric("This week", f"{wk_now['miles']:.1f} / {P.current_week().miles:g} mi", P.current_week().phase, delta_color="off", delta_arrow="off")
@@ -229,9 +229,9 @@ with tabs[2]:
                         marker=dict(color=C1, size=8, line=dict(color="white", width=2)),
                         hovertemplate="%{customdata[0]} · %{customdata[1]:.1f} mi<br>%{customdata[2]}<extra></extra>")
         if P.paces:
-            mp = sum(P.paces["Marathon"]) / 2 / 60
+            mp = sum(P.paces["Race pace"]) / 2 / 60
             fig.add_hline(y=mp, line=dict(color=MUTED, dash="dot", width=1),
-                          annotation_text=f"current marathon pace {config.fmt_pace(mp * 60)}", annotation_font_color=MUTED)
+                          annotation_text=f"current half-marathon pace {config.fmt_pace(mp * 60)}", annotation_font_color=MUTED)
         fig.update_yaxes(autorange="reversed")
         c2.markdown("**Pace per run** (higher = faster)")
         c2.plotly_chart(style(fig, 280, "min / mile"), use_container_width=True)

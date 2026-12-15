@@ -1,6 +1,6 @@
-# 🏃 Marathon Coach: Garmin-powered, adaptive training for the Jersey City Marathon
+# 🏃 Half Marathon Coach: Garmin-powered, adaptive training for the Jersey City Half Marathon
 
-**Race:** Jersey City Marathon, **Sunday April 18, 2027**, 7:00 AM at Newport.
+**Race:** Jersey City Half Marathon (13.1 mi), **Sunday April 18, 2027**, 7:00 AM at Newport.
 **Goals:** finish strong and lose weight safely along the way.
 
 This app pulls your runs and health data from Garmin Connect. It also asks you
@@ -94,10 +94,10 @@ computed here.
 | Weight dropping faster than 1% of body weight a week | Adds about 250 kcal a day (protects muscle and lowers RED-S risk) |
 | You log average calories eaten | Works out your real daily burn and recalibrates the targets |
 
-Plan structure: **Base → Build → Peak → Taper (2 weeks) → Race week**.
+Plan structure: **Base → Build → Peak (3 weeks) → Taper (1 week) → Race week**, for the half marathon (13.1 mi).
 - Long runs are on Sundays because race day is a Sunday.
 - Every 4th week is a cutback week.
-- Long runs peak at **20 miles, three weeks before the race**, and the 20-milers alternate with ~15-mile weeks.
+- Weekly mileage peaks around **30 mi** (40 if it is not your first half). Long runs peak at **12 miles** (14 for experienced runners) two weeks before the race, alternating with ~9-mile weeks.
 - Strength training happens 2× a week in base/build, then tapers to mobility work.
 
 **Weight plan:** lose about 0.5–0.75 lb a week in base and build, less in peak, and

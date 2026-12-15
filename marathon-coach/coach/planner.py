@@ -1,4 +1,4 @@
-"""Adaptive marathon + strength plan, rebuilt from your real data every time.
+"""Adaptive half-marathon + strength plan, rebuilt from your real data every time.
 
 How it adapts
 -------------
@@ -52,7 +52,7 @@ class Plan:
     generated: str
     vdot: float | None
     vdot_source: str
-    predicted_marathon_s: float | None
+    predicted_race_s: float | None
     paces: dict[str, tuple[float, float]]
     baseline_miles: float
     peak_miles: float
@@ -108,28 +108,39 @@ def race_week_start() -> date:
     return an.week_start(config.RACE_DATE)
 
 
+TAPER_WEEKS = 1   # a half needs about one week of taper
+PEAK_WEEKS = 3
+
+
 def _phase(i: int, n: int) -> str:
     if i == n - 1:
         return "Race"
-    if i >= n - 3:
+    build_weeks = n - 1 - TAPER_WEEKS
+    if i >= build_weeks:
         return "Taper"
-    build_weeks = n - 3
-    if i >= build_weeks - 4:
+    if i >= build_weeks - PEAK_WEEKS:
         return "Peak"
     if i < max(2, build_weeks // 3):
         return "Base"
     return "Build"
 
 
+def _first(profile: dict[str, Any]) -> bool:
+    return bool(profile.get("first_race", profile.get("first_marathon", True)))
+
+
 def _volume_curve(start_miles: float, start_long: float, n: int, profile: dict[str, Any]) -> list[tuple[float, float]]:
-    """(weekly miles, long run) per week from now to race week."""
-    first_marathon = profile.get("first_marathon", True)
-    cap = float(profile.get("max_weekly_miles") or (42 if first_marathon else 55))
-    long_cap = 20.0
+    """(weekly miles, long run) per week from now to race week, for a half marathon.
+
+    First half: peak about 30 mi/week with long runs up to 12 mi. Experienced:
+    up to 40 mi/week and 14 mi. The long run grows 0.5-1.5 mi a week, every 4th
+    week is a cutback, and the longest run lands 2 weeks before race day."""
+    first = _first(profile)
+    cap = float(profile.get("max_weekly_miles") or (30 if first else 40))
+    long_cap = 12.0 if first else 14.0
     out: list[tuple[float, float]] = []
     m, L = max(start_miles, 8.0), max(start_long, 4.0)
-    build_weeks = n - 3
-    peak_long_idx = build_weeks - 1  # biggest long run 3 weeks before the race
+    peak_long_idx = n - 2 - TAPER_WEEKS
     for i in range(n):
         ph = _phase(i, n)
         if ph in ("Taper", "Race"):
@@ -137,37 +148,34 @@ def _volume_curve(start_miles: float, start_long: float, n: int, profile: dict[s
         cutback = (i + 1) % 4 == 0 and i < peak_long_idx
         if i > 0 and not cutback:
             m = min(cap, max(m * 1.10, m + 1.5))
-            # long run climbs by up to 2 mi/week, aiming for 20 at peak_long_idx
             weeks_left = max(1, sum(1 for j in range(i, peak_long_idx + 1) if (j + 1) % 4 != 0))
-            step = min(2.0, max(1.0, (long_cap - L) / weeks_left))
+            step = min(1.5, max(0.5, (long_cap - L) / weeks_left))
             L = min(long_cap, L + step)
         wk_m, wk_L = (m * 0.8, L * 0.7) if cutback else (m, L)
-        # Don't stack 20-milers back to back: alternate with a ~15 mi long run.
-        # (Counted back from the peak so the last 20-miler lands 3 weeks before race day.)
+        # Alternate the longest runs with a ~9 mi run instead of stacking them.
         if not cutback and wk_L >= long_cap - 0.5 and (peak_long_idx - i) % 2 == 1:
-            wk_L = 15.0
-        wk_m = max(wk_m, wk_L / 0.55)  # long run shouldn't dwarf the rest of the week
+            wk_L = 9.0
+        wk_m = max(wk_m, wk_L / 0.5)  # long run at most half the week
         out.append((wk_m, wk_L))
     peak_m = max((x[0] for x in out), default=m)
     peak_L = max((x[1] for x in out), default=L)
-    taper = [(peak_m * 0.75, min(13.0, peak_L * 0.65)), (peak_m * 0.55, min(10.0, peak_L * 0.5))]
     taper_weeks = sum(1 for i in range(n) if _phase(i, n) == "Taper")
-    out += taper[2 - taper_weeks:]
-    out.append((peak_m * 0.35 + config.MARATHON_MI, config.MARATHON_MI))
+    out += [(peak_m * 0.7, min(9.0, peak_L * 0.7))] * taper_weeks
+    out.append((peak_m * 0.4 + config.RACE_MI, config.RACE_MI))
     out = [(_round_half(a), _round_half(b)) for a, b in out[:n]]
-    out[-1] = (out[-1][0], 26.2)
+    out[-1] = (out[-1][0], config.RACE_LABEL_MI)
     return out
 
 
 def _quality(phase: str, slot: str, miles: float, paces: dict[str, tuple[float, float]], wk_i: int) -> tuple[str, str]:
     p = {k: _rng(paces, k) for k in paces} if paces else {}
     E, M, T, I, R = (p.get(k, "by feel") for k in
-                     ("Easy / long", "Marathon", "Threshold (tempo)", "Interval (VO2max)", "Strides / reps"))
+                     ("Easy / long", "Race pace", "Threshold (tempo)", "Interval (VO2max)", "Strides / reps"))
     if slot == "Q2":
         if phase == "Base":
             return "Easy + hills", f"{miles:g} mi easy ({E}) incl. 6x45s uphill at strong effort, jog down."
-        mp = min(10.0, max(3.0, round(miles * 0.6)))
-        return "Marathon-pace run", f"{miles:g} mi: 1-2 mi easy, {mp:g} mi at marathon pace ({M}), rest easy."
+        mp = min(6.0, max(2.0, round(miles * 0.5)))
+        return "Race-pace run", f"{miles:g} mi: 1-2 mi easy, {mp:g} mi at half-marathon pace ({M}), rest easy."
     if phase == "Base":
         return "Easy + strides", f"{miles:g} mi easy ({E}) then 6x20s strides ({R}) with full recovery."
     if phase == "Build":
@@ -176,20 +184,22 @@ def _quality(phase: str, slot: str, miles: float, paces: dict[str, tuple[float, 
             return "Cruise intervals", f"{miles:g} mi: warm up, {int(t)}x1 mi at threshold ({T}) w/ 1 min jog, cool down."
         return "Tempo run", f"{miles:g} mi: 1.5 mi easy, {t:g} mi continuous at threshold ({T}), cool down."
     if phase == "Peak":
+        if wk_i % 2:
+            return "Race-pace intervals", f"{miles:g} mi: 1.5 mi warm-up, 3x2 mi at half-marathon pace ({M}) w/ 3 min jog, cool down."
         reps = 5 if miles < 7 else 6
         return "VO2max intervals", f"{miles:g} mi: warm up 2 mi, {reps}x1000m at interval pace ({I}), 2-3 min jog, cool down."
     if phase == "Taper":
-        return "Sharpening", f"{miles:g} mi: 2 mi easy, 3x1 mi at marathon pace ({M}) w/ 2 min jog, 4 strides."
+        return "Sharpening", f"{miles:g} mi: 2 mi easy, 3x1 mi at half-marathon pace ({M}) w/ 2 min jog, 4 strides."
     return "Shakeout + strides", f"{miles:g} mi very easy, 4x20s strides. Feel fresh, not fit."
 
 
 def _long(phase: str, miles: float, paces: dict[str, tuple[float, float]], wk_i: int, first: bool) -> tuple[str, str]:
     E = _rng(paces, "Easy / long") if paces else "conversational pace"
-    M = config.fmt_pace(paces["Marathon"][0]) if paces else "goal pace"
+    M = config.fmt_pace(paces["Race pace"][0]) if paces else "goal pace"
     fuel = " Practise fueling: 30-60 g carbs/hour from minute 45 (gels you'll use on race day)." if miles >= 10 else ""
-    if phase in ("Build", "Peak") and miles >= 12 and (wk_i % 2 == 0 or not first):
-        mp = 2 if first else min(6, round(miles / 3))
-        return "Long run, fast finish", f"{miles:g} mi at {E}; last {mp} mi at marathon pace ({M}).{fuel}"
+    if phase in ("Build", "Peak") and miles >= 9 and (wk_i % 2 == 0 or not first):
+        mp = 2 if first else 3
+        return "Long run, fast finish", f"{miles:g} mi at {E}; last {mp} mi at half-marathon pace ({M}).{fuel}"
     return "Long run", f"{miles:g} mi easy at {E} (slower is fine — time on feet is the point).{fuel}"
 
 
@@ -278,16 +288,20 @@ def build_plan(
     # 5. Fitness → paces ------------------------------------------------------
     vdot, vsrc = an.estimate_vdot(activities, race_predictions, today)
     if not vdot and profile.get("recent_race_time_s") and profile.get("recent_race_m"):
-        vdot = round(an.vdot_from_race(profile["recent_race_m"], profile["recent_race_time_s"]), 1)
-        vsrc = "the race result you entered"
+        v = an.vdot_from_race(profile["recent_race_m"], profile["recent_race_time_s"])
+        if 15 <= v <= 85:
+            vdot, vsrc = round(v, 1), "the race result you entered"
+        else:
+            adjustments.append(f"The race time you entered ({config.fmt_time(profile['recent_race_time_s'])}) isn't "
+                               "realistic for that distance, so it's ignored. Re-enter it as h:mm:ss (e.g. 2:05:00).")
     paces = an.training_paces(vdot) if vdot else {}
-    pred = an.race_time_for_vdot(vdot, config.MARATHON_M) if vdot else None
+    pred = an.race_time_for_vdot(vdot, config.RACE_M) if vdot else None
 
     # Build the curve ---------------------------------------------------------
     curve = _volume_curve(start_m, long_base, n, profile)
     runs_per_week = int(profile.get("runs_per_week") or 4)
     layout = LAYOUTS.get(runs_per_week, LAYOUTS[4])
-    first = bool(profile.get("first_marathon", True))
+    first = _first(profile)
     weeks: list[Week] = []
     for i, (ws, (miles, longm)) in enumerate(zip(weeks_list, curve)):
         ph = _phase(i, n)
@@ -321,9 +335,9 @@ def build_plan(
                 continue
             if role == "R":
                 week.sessions.append(Session(day.isoformat(), WEEKDAYS[wd], "race", f"🏁 {config.RACE_NAME}",
-                                             26.2,
-                                             f"7:00 AM, Newport. Goal pace {config.fmt_pace(pred / config.MARATHON_MI) if pred else 'by feel'}. "
-                                             "First 3 mi 10-15 s/mi slower than goal; 60-90 g carbs/hour; drink to thirst.",
+                                             config.RACE_LABEL_MI,
+                                             f"7:00 AM, Newport. Goal {config.fmt_time(pred) + ' (' + config.fmt_pace(pred / config.RACE_MI) + ')' if pred else 'by feel'}. "
+                                             "First 2 mi 5-10 s/mi slower than goal; 30-60 g carbs/hour (a gel around miles 5 and 9).",
                                              ""))
                 continue
             if role == "L":
@@ -344,18 +358,18 @@ def build_plan(
         week.miles = round(sum(s.miles for s in week.sessions), 1)
         week.focus = {
             "Base": "Aerobic base + strength foundation. Consistency beats intensity.",
-            "Build": "Add threshold work and marathon-pace running. Long run grows.",
+            "Build": "Add threshold work and half-marathon-pace running. Long run grows.",
             "Peak": "Biggest weeks. Protect sleep and fueling — no aggressive dieting now.",
             "Taper": "Volume drops, intensity stays. Trust the training; eat at maintenance.",
-            "Race": "Rest, carb-load the last 2-3 days (8-10 g/kg/day), lay out your kit.",
+            "Race": "Rest, eat carb-rich meals the last 1-2 days (7-8 g/kg/day), lay out your kit.",
         }[ph]
         weeks.append(week)
 
     if pred:
         adjustments.append(f"Current fitness (VDOT {vdot}, from {vsrc}) predicts ≈ {config.fmt_time(pred)} "
-                           f"({config.fmt_pace(pred / config.MARATHON_MI)}). Paces update as you get fitter.")
+                           f"for the half ({config.fmt_pace(pred / config.RACE_MI)}). Paces update as you get fitter.")
     return Plan(
-        generated=today.isoformat(), vdot=vdot, vdot_source=vsrc, predicted_marathon_s=pred, paces=paces,
+        generated=today.isoformat(), vdot=vdot, vdot_source=vsrc, predicted_race_s=pred, paces=paces,
         baseline_miles=round(baseline, 1), peak_miles=max(w.miles for w in weeks[:-1]) if n > 1 else weeks[0].miles,
         weeks=weeks, adjustments=adjustments, readiness=rd,
     )

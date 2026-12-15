@@ -1,4 +1,4 @@
-"""Weight-loss plan that doesn't sabotage marathon training.
+"""Weight-loss plan that doesn't sabotage half-marathon training.
 
 Principles (from sports-nutrition consensus, e.g. IOC / ACSM statements on
 energy availability and RED-S):
@@ -89,7 +89,7 @@ def build_nutrition(profile: dict[str, Any], checkins: list[dict[str, Any]], dai
             msgs.append(f"Trend loss is {actual_rate:.2f} lb/wk vs target {target_rate:.2f}: trimming ~150 kcal/day (mostly from rest days).")
         elif actual_rate > weight * 0.01:
             calib = +250
-            msgs.append(f"Losing {actual_rate:.2f} lb/wk — too fast for marathon training (muscle loss, injury, RED-S risk). Adding ~250 kcal/day.")
+            msgs.append(f"Losing {actual_rate:.2f} lb/wk — too fast for race training (muscle loss, injury, RED-S risk). Adding ~250 kcal/day.")
         else:
             msgs.append(f"Losing {actual_rate:.2f} lb/wk on trend — right on target. No change.")
     maintenance_rest += calib

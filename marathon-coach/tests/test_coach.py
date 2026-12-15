@@ -28,18 +28,18 @@ PROFILE = dict(age=34, sex="male", height_in=68, weight_lb=150, goal_weight_lb=1
 # ---------------------------------------------------------------- VDOT
 def test_vdot_matches_daniels_tables():
     assert an.vdot_from_race(5000, 20 * 60) == pytest.approx(49.8, abs=0.3)
-    assert an.vdot_from_race(config.MARATHON_M, 3 * 3600) == pytest.approx(53.5, abs=0.5)
+    assert an.vdot_from_race(config.FULL_MARATHON_M, 3 * 3600) == pytest.approx(53.5, abs=0.5)
 
 
 def test_race_time_roundtrip():
-    t = an.race_time_for_vdot(45, config.MARATHON_M)
-    assert an.vdot_from_race(config.MARATHON_M, t) == pytest.approx(45, abs=0.01)
+    t = an.race_time_for_vdot(45, config.FULL_MARATHON_M)
+    assert an.vdot_from_race(config.FULL_MARATHON_M, t) == pytest.approx(45, abs=0.01)
 
 
 def test_paces_are_ordered():
     p = an.training_paces(45)
     assert p["Strides / reps"][0] < p["Interval (VO2max)"][0] < p["Threshold (tempo)"][0] \
-        < p["Marathon"][0] < p["Easy / long"][0]
+        < p["Race pace"][0] < p["Easy / long"][0]
 
 
 # ---------------------------------------------------------------- plan
@@ -50,12 +50,14 @@ def test_plan_spans_to_race_day_and_peaks_before_taper():
     assert p.weeks[-1].sessions[-1].day == config.RACE_DATE.isoformat()
     assert p.weeks[-1].sessions[-1].kind == "race"
     longs = [w.long_run for w in p.weeks[:-1]]
-    assert max(longs) <= 20
-    assert [w.phase for w in p.weeks[-3:]] == ["Taper", "Taper", "Race"]
-    # last 20-miler three weeks out, not back-to-back
-    assert p.weeks[-4].long_run == 20 and p.weeks[-5].long_run < 20
+    assert max(longs) == 12          # first half: long runs top out at 12 mi
+    assert p.weeks[-1].long_run == 13.1 and p.weeks[-1].sessions[-1].miles == 13.1
+    assert [w.phase for w in p.weeks[-2:]] == ["Taper", "Race"]
+    # longest run two weeks out, not back-to-back with another 12
+    assert p.weeks[-3].long_run == 12 and p.weeks[-4].long_run < 12
+    assert max(w.miles for w in p.weeks) <= 31   # peak about 30 mi/week
     # vs. the biggest week so far, growth is never more than ~10-15% (cutback weeks don't reset the base)
-    miles = [w.miles for w in p.weeks[:-3]]
+    miles = [w.miles for w in p.weeks[:-2]]
     for i in range(1, len(miles)):
         prev = max(miles[:i])
         assert miles[i] <= max(prev * 1.15, prev + 3), (prev, miles[i])
@@ -110,7 +112,7 @@ def test_service_freezes_week_and_reports(store):
     s = service.load(store, TODAY)
     assert store.plan_history()[0]["week_start"] == "2026-12-07"
     md = service.coach_report(s, TODAY)
-    assert "Jersey City Marathon" in md and "This week" in md
+    assert "Jersey City Half Marathon" in md and "This week" in md
 
 
 # ---------------------------------------------------------------- garmin sync with a fake client

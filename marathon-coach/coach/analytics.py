@@ -61,10 +61,10 @@ def training_paces(vdot: float) -> dict[str, tuple[float, float]]:
     def at(frac: float) -> float:
         return sec_per_mile(velocity_for_vo2(vdot * frac))
 
-    mp = race_time_for_vdot(vdot, config.MARATHON_M) / config.MARATHON_MI
+    rp = race_time_for_vdot(vdot, config.RACE_M) / config.RACE_MI
     return {
         "Easy / long": (at(0.74), at(0.62)),
-        "Marathon": (mp - 5, mp + 5),
+        "Race pace": (rp - 4, rp + 4),
         "Threshold (tempo)": (at(0.88) - 3, at(0.88) + 5),
         "Interval (VO2max)": (at(0.98) - 3, at(0.98) + 3),
         "Strides / reps": (at(1.05) - 5, at(1.05)),
@@ -130,7 +130,7 @@ def estimate_vdot(activities: list[dict[str, Any]], race_predictions: Any = None
                   today: date | None = None) -> tuple[float | None, str]:
     """Best current fitness estimate.
 
-    1. Garmin's own marathon prediction (uses your HRV/VO2max history), discounted
+    1. Garmin's own race prediction (uses your HRV/VO2max history), discounted
        slightly because it's optimistic for runners new to the distance.
     2. Otherwise the best effort from the last 6 weeks (runs >= 2 mi), using the
        top-3 VDOT median so one GPS glitch can't inflate it.
@@ -138,7 +138,7 @@ def estimate_vdot(activities: list[dict[str, Any]], race_predictions: Any = None
     today = today or date.today()
     preds = race_predictions[0] if isinstance(race_predictions, list) and race_predictions else race_predictions
     if isinstance(preds, dict):
-        for key, dist in (("timeHalfMarathon", 21097.5), ("time10K", 10000.0), ("timeMarathon", config.MARATHON_M)):
+        for key, dist in (("timeHalfMarathon", 21097.5), ("time10K", 10000.0), ("timeMarathon", config.FULL_MARATHON_M)):
             t = preds.get(key)
             if t:
                 return round(vdot_from_race(dist, t) * 0.97, 1), f"Garmin {key[4:]} prediction (-3% safety margin)"
